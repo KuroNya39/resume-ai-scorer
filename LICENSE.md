@@ -1,6 +1,6 @@
 # 许可协议（License）
 
-**BOSS直聘候选人AI评分助手**（boss-candidate-tool）
+**简历 AI 评分助手**（resume-ai-scorer）
 
 版权所有 © 2026 KuroNya39 · <https://github.com/KuroNya39>
 

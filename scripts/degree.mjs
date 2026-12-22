@@ -44,7 +44,7 @@ export function degreeRank(text) {
   return m === null ? -1 : DEGREE_RANK[m[0]];
 }
 
-// ===== 提取侧：OCR 常见学历错字（简历截图识别才有，别处用不上） =====
+// ===== OCR 常见学历错字（图片 / 扫描版简历识别才有，别处用不上） =====
 const DEGREE_OCR_TYPO = { 硕土: '硕士', 本秦: '本科', 本幸: '本科' };
 /** 提取用的学历关键词表：全部学历词 + OCR 错字 + 「双学位」（学位类型不是层次，故不入层次表） */
 export const DEGREE_EXTRACT_KEYS = [...DEGREE_WORDS, ...Object.keys(DEGREE_OCR_TYPO), '双学位'];

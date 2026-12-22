@@ -14,7 +14,7 @@ Electron 桌面应用「简历 AI 评分助手」：添加简历文件 → 按�
 electron/main.mjs         ← 主进程入口（应用生命周期）
 electron/util.mjs         ← 路径 / 日志 / 工具
 electron/state.mjs        ← 全部可变状态 + setter
-electron/config.mjs       ← 配置与岗位存储（首次启动从旧版工具迁移）
+electron/config.mjs       ← 配置与岗位存储
 electron/window.mjs       ← 窗口创建 + 进度推送
 electron/archive.mjs      ← 历史归档读写 / .run-meta.json
 electron/resume-importer.mjs ← 简历文件解析（PDF / DOCX / DOC / TXT / MD / 图片 OCR）
@@ -48,8 +48,7 @@ build.mjs                      ← 打包流水线（图标 → electron-builder
 > 主进程 spawn 的子进程只能 import 同目录模块，够不到 `electron/`；主进程可用 `../scripts/` 引。
 >
 > 配置与岗位描述存用户数据目录 `%AppData%\resume-ai-scorer\`（`api-config.json`、`jd-descriptions\*.txt`、
-> `candidate-index.jsonl`）。首次启动若新目录还没有配置，自动从旧版 `%AppData%\web-access\web-access\`
-> 复制 `api-config.json` 与 `jd-descriptions/*.txt`（只迁一次）。
+> `candidate-index.jsonl`）。
 
 ## 核心流程（`electron/pipeline.mjs`）
 

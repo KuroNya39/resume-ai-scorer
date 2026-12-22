@@ -34,8 +34,6 @@
 - **安装包（推荐）**：下载 `Resume.AI.Scorer.Setup.1.x.x.exe`，双击后按照提示完成安装
 - **绿色版**：下载 `win-unpacked.zip`，解压后运行 `简历 AI 评分助手.exe`
 
-> 如果你之前用过旧版「BOSS直聘候选人AI评分助手」，首次启动时会自动把旧版已保存的 API 设置与岗位描述迁移过来。
-
 ---
 
 ## 快速开始
@@ -103,9 +101,9 @@
 
 ## 运行过程
 
-整体流程为：① **AI 评分** → ② **导出 Excel**（简历在添加时已经解析完成）。
+整体流程为：① **AI 评分** → ② **导出 Excel**。
 
-- **取消**：运行中可随时点击「取消」（会先弹确认）；取消后简历仍保留在列表中，可重新开始
+- **取消**：运行中可随时点击「取消」；取消后简历仍保留在列表中，可重新开始
 - **重试**：出错页面可点击「重试」，只重跑失败的那一步
 
 ### 完成后
@@ -191,7 +189,7 @@ OCR 识别准确度受扫描清晰度影响。可以先点击「预览」查看�
     score-comment.mjs                          程序化算分与评语校正
     resume-importer.mjs / resume-store.mjs     简历文件解析、本次简历队列
     ipc.mjs / window.mjs / state.mjs           IPC 通道、窗口与运行时状态
-    config.mjs / archive.mjs                   配置读写（含旧版迁移）、历史批次归档
+    config.mjs / archive.mjs                   配置读写、历史批次归档
     candidate-index.mjs / pinyin.mjs / name-sort.mjs  候选人查询索引、拼音搜索与排序
     renderer/                                  界面（index.html + 6 个 CSS + 12 个 renderer-*.js，均按序引入）
 

@@ -1,9 +1,9 @@
 // scripts/resume-parse.mjs — 从简历文本里解析教育经历与工作经历
-// 纯函数：只吃文本、只吐结构化数据，不碰 CDP 与文件系统。
-// 提取侧（截图 OCR / DOM / 模拟复制三条路汇成的 resumeText）与导出兜底共用这一份。
+// 纯函数：只吃文本、只吐结构化数据，不碰文件系统。
+// 导入时解析出的 resumeText 与导出兜底共用这一份。
 import { DEGREE_EXTRACT_KEYS, normalizeDegreeWord, degreeRank } from './degree.mjs';
 
-// ===== 分行简历文本的教育经历解析（模拟复制 / DOM 提取的文本） =====
+// ===== 分行简历文本的教育经历解析（PDF / Word 提取的文本） =====
 // 这类文本是按行排的，一段教育经历就是连续的「学校 / 专业 / 学历 / 时间」四行。
 // 校名整行判定比下面的 SCHOOL_RE 多认「分校 / 校区 / 研究生院 / 中学」：
 // 「东北大学秦皇岛分校」「哈尔滨工业大学深圳研究生院」「天峨县高级中学」都是整行一个校名，
@@ -90,7 +90,7 @@ export function parseEducationFromResume(resumeText) {
     if (i > 0) eduSection = eduSection.substring(0, i);
   }
 
-  // 模拟复制 / DOM 提取的简历文本按行排，先走按行解析：一段教育经历就是连续的
+  // 分行简历文本按行排，先走按行解析：一段教育经历就是连续的
   // 「学校 / 专业 / 学历 / 时间」四行，按行取字段最准。下面的正则那套是给 OCR 那种
   // 整段挤成一行、字段顺序还乱的文本准备的，用在分行文本上会误伤 ——
   // 例如在校经历里的「…国家奖学金、XX大学优秀研究生、…」会被当成一条教育经历。
@@ -118,7 +118,7 @@ export function parseEducationFromResume(resumeText) {
     }
     line = line.replace(/^[^一-龥]+/, '').trim();
     if (line.length < 4) continue;
-    // DOM 提取的简历文本通常没有换行，整段教育经历（可能含主修课程/在校经历/社团经历等干扰内容）
+    // 部分简历文本没有换行，整段教育经历（可能含主修课程/在校经历/社团经历等干扰内容）
     // 会连成一个超长行。parseEduLine 有 200 字上限，直接解析会整段被拒。
     // 这里先把超长行按「学校名」切成多个短窗口，每个窗口单独解析，避免漏掉多段教育。
     const linesToParse = line.length > 200
@@ -155,7 +155,7 @@ export function parseEducationFromResume(resumeText) {
  *   项目经理/主管
  *   2026.06 - 至今
  * 故以时间行为锚点、回看紧邻的两行取职位与公司（中间可能夹着技能标签等噪音行，
- * 但紧邻时间行的两行始终是公司/职位）。搜索页卡片不带在职时间，Excel「在职时间」列靠这里补。
+ * 但紧邻时间行的两行始终是公司/职位）。Excel「在职时间」列靠这里补。
  * 简历按时间倒序，返回结果的 [0] 即最近一段工作。
  * 返回项带 embedded 标记：true 表示这个日期区间出现在描述正文里、不是条目头（公司/职位不可信）。
  */
@@ -199,7 +199,7 @@ export function parseWorkExperienceFromResume(resumeText) {
   const TIME_RE = /((?:19|20)\d{2}\s*(?:年\s*(?:以前|之前)|[.\-/年]\s*\d{1,2}\s*月?))\s*(?:[-–—~～]+\s*|至\s*)?((?:19|20)\d{2}\s*[.\-/年]\s*\d{1,2}\s*月?|至今|现在|今)/;
   // 条目头判定的余量：时间行后面最多还能跟这么几个字符（如句末标点）仍算「日期独占一行」
   const EMBEDDED_SLACK = 3;
-  // 归一成推荐页卡片的写法（'2025.03' / '至今'）；认不出的原样保留
+  // 归一成统一写法（'2025.03' / '至今'）；认不出的原样保留
   const fmt = (s) => {
     const m = s.match(/((?:19|20)\d{2})\s*[.\-/年]\s*(\d{1,2})/);
     if (m) return `${m[1]}.${m[2].padStart(2, '0')}`;
@@ -230,7 +230,7 @@ export function parseWorkExperienceFromResume(resumeText) {
     const line = lines[i];
     const m = line.match(TIME_RE);
     if (!m) continue;
-    // 与推荐页卡片保持同一种写法：'2025.03 - 至今'
+    // 统一写法：'2025.03 - 至今'
     const time = `${fmt(m[1])} - ${fmt(m[2])}`;
 
     // 直出 PDF / Word 的简历常把「公司 + 职位 + 时间」挤成一行（如
@@ -262,7 +262,7 @@ export function parseWorkExperienceFromResume(resumeText) {
 
 /**
  * 把超长无换行的教育经历段落切成多个短窗口，每个窗口以学校名为锚点。
- * DOM 提取文本形如：'XX大学工业工程硕士 2025-2027 211院校QS世界大学排名TOP500YY学院机械设计制造及其自动化本科 2017-2021'
+ * 无换行长文本形如：'XX大学工业工程硕士 2025-2027 211院校QS世界大学排名TOP500YY学院机械设计制造及其自动化本科 2017-2021'
  * 以每个学校名为起点，截取到下一个学校名（或段落尾）前，得到一个独立的候选教育条目。
  */
 function splitEduLongLine(line, TIME_RANGE_RE, SCHOOL_RE) {

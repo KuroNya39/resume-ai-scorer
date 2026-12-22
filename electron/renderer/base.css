@@ -16,7 +16,7 @@ body {
   line-height: var(--leading-normal);
   /* 不再设 user-select:none，恢复文字可选中（交互元素各自保留）。 */
   /* 注意：不再给 body 设 -webkit-app-region: drag。
-     窗口有原生标题栏可拖拽；body 级 drag 区域会干扰原生 <select> 弹层打开（批量打招呼下拉框点了没反应）。 */
+     窗口有原生标题栏可拖拽；body 级 drag 区域会干扰原生 <select> 弹层打开。 */
 }
 
 /* ===== 文本选中高亮 =====

@@ -1,7 +1,6 @@
-// electron/config.mjs — API/邮件/评分配置持久化（userData）、首次启动从旧版迁移、岗位（JD）文件读写。
-import { app } from 'electron';
+// electron/config.mjs — API/邮件/评分配置持久化（userData）、岗位（JD）文件读写。
 import { resolve } from 'node:path';
-import { mkdirSync, existsSync, readFileSync, writeFileSync, readdirSync, renameSync, unlinkSync, copyFileSync } from 'node:fs';
+import { mkdirSync, existsSync, readFileSync, writeFileSync, readdirSync, renameSync, unlinkSync } from 'node:fs';
 import { termLog, outputDirUnder, DATA_ROOT } from './util.mjs';
 import { setApiConfig, setOutputDir } from './state.mjs';
 import { compareNames } from './name-sort.mjs';
@@ -12,40 +11,7 @@ const CONFIG_PATH = resolve(CONFIG_DIR, 'api-config.json');
 // 岗位描述统一存 userData（开发/打包一致）：重新安装/升级不丢，且各电脑独立
 export const JD_DIR = resolve(CONFIG_DIR, 'jd-descriptions');
 
-// 旧版工具（BOSS直聘候选人AI评分助手）的配置目录：%AppData%\web-access\web-access
-const LEGACY_DIR = resolve(app.getPath('appData'), 'web-access', 'web-access');
-
-// 首次启动（本工具还没有配置）时，把旧版的 API/邮件设置与岗位描述搬过来，省得重新填一遍。
-// 只搬一次：迁完就写下了 api-config.json，之后不再看旧目录
-function migrateLegacyData() {
-  if (existsSync(CONFIG_PATH)) return;
-  const legacyConfig = resolve(LEGACY_DIR, 'api-config.json');
-  try {
-    let migrated = false;
-    if (existsSync(legacyConfig)) {
-      mkdirSync(CONFIG_DIR, { recursive: true });
-      copyFileSync(legacyConfig, CONFIG_PATH);
-      migrated = true;
-    }
-    const legacyJdDir = resolve(LEGACY_DIR, 'jd-descriptions');
-    if (existsSync(legacyJdDir)) {
-      mkdirSync(JD_DIR, { recursive: true });
-      for (const f of readdirSync(legacyJdDir)) {
-        if (!f.endsWith('.txt')) continue;
-        const dest = resolve(JD_DIR, f);
-        if (existsSync(dest)) continue;
-        copyFileSync(resolve(legacyJdDir, f), dest);
-        migrated = true;
-      }
-    }
-    if (migrated) termLog(`[config] 已从旧版目录迁移配置与岗位描述： ${LEGACY_DIR}`);
-  } catch (err) {
-    termLog(`[config] 迁移旧版配置失败（不影响使用，可手动重填）： ${err.message}`, 'stderr');
-  }
-}
-
 export function loadApiConfig() {
-  migrateLegacyData();
   try {
     if (existsSync(CONFIG_PATH)) {
       const saved = JSON.parse(readFileSync(CONFIG_PATH, 'utf-8'));

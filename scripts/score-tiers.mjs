@@ -1,5 +1,5 @@
 /**
- * 档位阈值共享常量 —— 打分/打招呼/导出/统计的单一数据源。
+ * 档位阈值共享常量 —— 打分/导出/统计的单一数据源。
  *
  * 档位划分（全链路必须一致）：
  *   5 星 = 强烈推荐（91 分以上）
@@ -18,7 +18,7 @@
 
 export const TIER_THRESHOLDS = { 5: 91, 4: 81, 3: 61, 2: 31, 0: 0 };
 
-/** 通过线：三星及以上（61 分）视为通过，可打招呼 */
+/** 通过线：三星及以上（61 分）视为通过 */
 export const PASS_THRESHOLD = 61;
 
 /** 档位下拉/统计的显示文案（key 与 TIER_THRESHOLDS 一致，0 = 全部） */
@@ -47,12 +47,12 @@ export function scoreToRecommendation(score) {
   return '暂不推荐';
 }
 
-/** 分数 → 是否通过（可打招呼） */
+/** 分数 → 是否通过 */
 export function isPassed(score) {
   return score >= PASS_THRESHOLD;
 }
 
-/** 等级 → 过滤阈值（打招呼等级过滤；未知等级回退四星 81 分） */
+/** 等级 → 过滤阈值（未知等级回退四星 81 分） */
 export function thresholdForLevel(level) {
   return TIER_THRESHOLDS[level] ?? TIER_THRESHOLDS[4];
 }

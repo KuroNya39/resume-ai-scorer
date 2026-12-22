@@ -21,13 +21,13 @@ ManifestDPIAwareness PerMonitorV2
 
 ; 安装目录的文件夹名用仓库名。electron-builder 的 instFilesPre 会在用户选的路径末尾补一层
 ; ${APP_FILENAME}（它默认取 package.json 的 name：产品名含中文，getWindowsInstallationDirName
-; 只在纯 ASCII 产品名时才用产品名，所以原值是 web-access）。这里是 resume-ai-scorer，
+; 只在纯 ASCII 产品名时才用产品名，这里显式指定为 resume-ai-scorer，
 ; 选 C:\Program Files (x86)\ 就装到 C:\Program Files (x86)\resume-ai-scorer。
-; 默认安装目录与这里都从 BOSS_FOLDER 派生，改名字只改这一行。
+; 默认安装目录与这里都从 APP_FOLDER 派生，改名字只改这一行。
 ; 只影响目录名：界面显示、快捷方式名、卸载项仍用 PRODUCT_NAME / SHORTCUT_NAME，不受影响。
-!define BOSS_FOLDER "resume-ai-scorer"
+!define APP_FOLDER "resume-ai-scorer"
 !undef APP_FILENAME
-!define APP_FILENAME "${BOSS_FOLDER}"
+!define APP_FILENAME "${APP_FOLDER}"
 
 ; 默认装在非系统盘：D:\resume-ai-scorer（装完默认输出目录就在它下面的 output）。
 ; electron-builder 的 per-user 安装默认放到 %LOCALAPPDATA%\Programs\...，
@@ -40,7 +40,7 @@ ManifestDPIAwareness PerMonitorV2
 ; 所以只写一次，不必分 32 / 64 视图各写一遍。
 ; D 盘不存在或建不了目录（比如没这个盘）就不写，回落到默认位置。
 ; customInit 只在安装包那一次编译里有插入点（uninstaller 侧没有），构建时不会动到本机。
-!define BOSS_APP_DIR "D:\${BOSS_FOLDER}"
+!define DEFAULT_INSTALL_DIR "D:\${APP_FOLDER}"
 
 ; 目录页之后补一个「确认安装位置」页：
 ; ① 目录页上永远只显示用户选的那个文件夹——补子文件夹是模板在「安装文件」页之前
@@ -128,10 +128,10 @@ FunctionEnd
   ${If} $R2 != "1"
     ; 没有可用记录：默认位置写进注册表，模式页离场时据此定下 $INSTDIR；
     ; D 盘不可用就删掉过期记录，退回系统默认位置，免得旧记录把人带到写不进去的目录
-    StrCpy $R0 "${BOSS_APP_DIR}"
+    StrCpy $R0 "${DEFAULT_INSTALL_DIR}"
     Call app.dirWritable
     ${If} $R2 == "1"
-      WriteRegExpandStr HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation "${BOSS_APP_DIR}"
+      WriteRegExpandStr HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation "${DEFAULT_INSTALL_DIR}"
     ${Else}
       DeleteRegValue HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
     ${EndIf}
