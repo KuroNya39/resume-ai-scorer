@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+  <title>简历 AI 评分助手</title>
+  <!-- 样式已拆分：6 个 CSS 按序排列，切勿调换顺序。
+       tokens(设计 token) → base(重置/滚动条/#app) → topbar → config → run → overlays(弹窗/结果/历史记录) -->
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="topbar.css">
+  <link rel="stylesheet" href="config.css">
+  <link rel="stylesheet" href="run.css">
+  <link rel="stylesheet" href="overlays.css">
+</head>
+<body spellcheck="false">
+  <!-- 图标库（Material Symbols & Icons，当前版）。
+       每个 symbol 的 viewBox 是官方原样保留的 0 -960 960 960，路径数据直接来自 Google 的
+       material-design-icons/symbols/web/<name>/materialsymbolsoutlined/，**不要手改路径**——
+       <use> 会把 symbol 自己的坐标系缩放到宿主 svg 的视口，所以调用处仍写 width/height="16"
+       这种像素值、外框 viewBox="0 0 24 24"。字形统一为 outline 空心。 -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="icon-settings" viewBox="0 -960 960 960"><path fill="currentColor" d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm70-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z"/></symbol>
+      <symbol id="icon-eye-on" viewBox="0 -960 960 960"><path fill="currentColor" d="M480-320q75 0 127.5-52.5T660-500q0-75-52.5-127.5T480-680q-75 0-127.5 52.5T300-500q0 75 52.5 127.5T480-320Zm0-72q-45 0-76.5-31.5T372-500q0-45 31.5-76.5T480-608q45 0 76.5 31.5T588-500q0 45-31.5 76.5T480-392Zm0 192q-146 0-266-81.5T40-500q54-137 174-218.5T480-800q146 0 266 81.5T920-500q-54 137-174 218.5T480-200Zm0-300Zm0 220q113 0 207.5-59.5T832-500q-50-101-144.5-160.5T480-720q-113 0-207.5 59.5T128-500q50 101 144.5 160.5T480-280Z"/></symbol>
+      <symbol id="icon-eye-off" viewBox="0 -960 960 960"><path fill="currentColor" d="m644-428-58-58q9-47-27-88t-93-32l-58-58q17-8 34.5-12t37.5-4q75 0 127.5 52.5T660-500q0 20-4 37.5T644-428Zm128 126-58-56q38-29 67.5-63.5T832-500q-50-101-143.5-160.5T480-720q-29 0-57 4t-55 12l-62-62q41-17 84-25.5t90-8.5q151 0 269 83.5T920-500q-23 59-60.5 109.5T772-302Zm20 246L624-222q-35 11-70.5 16.5T480-200q-151 0-269-83.5T40-500q21-53 53-98.5t73-81.5L56-792l56-56 736 736-56 56ZM222-624q-29 26-53 57t-41 67q50 101 143.5 160.5T480-280q20 0 39-2.5t39-5.5l-36-38q-11 3-21 4.5t-21 1.5q-75 0-127.5-52.5T300-500q0-11 1.5-21t4.5-21l-84-82Zm319 93Zm-151 75Z"/></symbol>
+      <symbol id="icon-check" viewBox="0 -960 960 960"><path fill="currentColor" d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></symbol>
+      <symbol id="icon-close" viewBox="0 -960 960 960"><path fill="currentColor" d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></symbol>
+      <symbol id="icon-folder" viewBox="0 -960 960 960"><path fill="currentColor" d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640v400q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H447l-80-80H160v480Zm0 0v-480 480Z"/></symbol>
+      <symbol id="icon-delete" viewBox="0 -960 960 960"><path fill="currentColor" d="M280-120q-33 0-56.5-23.5T200-200v-520h-40v-80h200v-40h240v40h200v80h-40v520q0 33-23.5 56.5T680-120H280Zm400-600H280v520h400v-520ZM360-280h80v-360h-80v360Zm160 0h80v-360h-80v360ZM280-720v520-520Z"/></symbol>
+      <symbol id="icon-refresh" viewBox="0 -960 960 960"><path fill="currentColor" d="M480-160q-134 0-227-93t-93-227q0-134 93-227t227-93q69 0 132 28.5T720-690v-110h80v280H520v-80h168q-32-56-87.5-88T480-720q-100 0-170 70t-70 170q0 100 70 170t170 70q77 0 139-44t87-116h84q-28 106-114 173t-196 67Z"/></symbol>
+      <symbol id="icon-chevron-right" viewBox="0 -960 960 960"><path fill="currentColor" d="M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z"/></symbol>
+      <symbol id="icon-chevron-down" viewBox="0 -960 960 960"><path fill="currentColor" d="M480-344 240-584l56-56 184 184 184-184 56 56-240 240Z"/></symbol>
+      <symbol id="icon-more-vert" viewBox="0 -960 960 960"><path fill="currentColor" d="M480-160q-33 0-56.5-23.5T400-240q0-33 23.5-56.5T480-320q33 0 56.5 23.5T560-240q0 33-23.5 56.5T480-160Zm0-240q-33 0-56.5-23.5T400-480q0-33 23.5-56.5T480-560q33 0 56.5 23.5T560-480q0 33-23.5 56.5T480-400Zm0-240q-33 0-56.5-23.5T400-720q0-33 23.5-56.5T480-800q33 0 56.5 23.5T560-720q0 33-23.5 56.5T480-640Z"/></symbol>
+      <symbol id="icon-history" viewBox="0 -960 960 960"><path fill="currentColor" d="M480-120q-138 0-240.5-91.5T122-440h82q14 104 92.5 172T480-200q117 0 198.5-81.5T760-480q0-117-81.5-198.5T480-760q-69 0-129 32t-101 88h110v80H120v-240h80v94q51-64 124.5-99T480-840q75 0 140.5 28.5t114 77q48.5 48.5 77 114T840-480q0 75-28.5 140.5t-77 114q-48.5 48.5-114 77T480-120Zm112-192L440-464v-216h80v184l128 128-56 56Z"/></symbol>
+      <!-- icon-person-search：⋮ 菜单「候选人查询」用（weight 600，笔画与齿轮 / 时钟齐平） -->
+      <symbol id="icon-person-search" viewBox="0 -960 960 960"><path fill="currentColor" d="M440.39-507.35q-68.27 0-116.4-48.18-48.12-48.17-48.12-115.82 0-68.78 48.18-116.52 48.17-47.74 115.82-47.74 68.78 0 116.8 47.85 48.03 47.85 48.03 115.9 0 68.28-48.02 116.39-48.01 48.12-116.29 48.12Zm-.51-79.22q35.86 0 60.45-24.91 24.58-24.91 24.58-59.88 0-35.86-24.47-60.45-24.47-24.58-59.82-24.58-35.36 0-60.45 24.69-25.08 24.69-25.08 59.82 0 35.36 24.91 60.34 24.91 24.97 59.88 24.97ZM904.22.35 769.3-135.13q-23 16.44-46.95 22.09-23.96 5.65-48.91 5.65-75.02 0-127.54-52.24-52.51-52.25-52.51-127.29t52.36-127.36q52.36-52.33 127.57-52.33 75.2 0 127.53 52.51 52.33 52.52 52.33 127.54 0 24.95-5.94 48.91-5.93 23.95-22.37 46.63L960.35-55.78 904.22.35Zm-159.5-215.57q28.67-28.62 28.67-71.44 0-42.82-28.61-71.77-28.62-28.96-71.44-28.96-42.82 0-71.49 28.73-28.67 28.73-28.67 71.72 0 42.98 28.61 71.66 28.61 28.67 71.43 28.67 42.82 0 71.5-28.61Zm-638.85 76.7v-109.26q0-40.97 19.48-70.36 19.48-29.38 56.43-48.08 47.57-23.56 129.29-45.19 81.71-21.63 169.32-13.81-14.84 17.5-24.92 38.66-10.08 21.17-14.64 39-77.44-1.57-134.87 17.08-57.44 18.65-88.71 34.22-14.16 7.87-23.16 21.22-9 13.35-9 28.95v28.35h254.04q10.44 20.12 20.28 39.28 9.85 19.16 25.37 39.94H105.87ZM440-671.48Zm-.87 453.74Z"/></symbol>
+      <!-- icon-resize：右下角抓握标（岗位描述输入框可拖拽调高） -->
+      <symbol id="icon-resize" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M7 19L18 8M14.5 19.5L18.5 15.5"/></symbol>
+    </defs>
+  </svg>
+  <div id="app">
+    <!-- 标题：软件名居中、版本号放最右不参与居中（三列 grid 布局）。
+         左上角 ⋮ 是「设置 / 历史记录 / 候选人查询」的唯一入口 -->
+    <header>
+      <div class="menu-wrap">
+        <button type="button" id="btn-menu" class="menu-btn" aria-haspopup="menu" aria-expanded="false" aria-label="菜单">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-more-vert"/></svg>
+        </button>
+        <div class="menu-panel" id="menu-panel" role="menu" style="display:none;">
+          <button type="button" class="menu-item" id="btn-open-settings" role="menuitem">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-settings"/></svg><span>设置</span>
+          </button>
+          <button type="button" class="menu-item" id="btn-history" role="menuitem">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-history"/></svg><span>历史记录</span>
+          </button>
+          <button type="button" class="menu-item" id="btn-candidate-query" role="menuitem">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-person-search"/></svg><span>候选人查询</span>
+          </button>
+        </div>
+      </div>
+      <h1>简历 AI 评分助手</h1>
+      <span id="app-version" class="app-version"></span>
+    </header>
+
+    <!-- 初始状态 -->
+    <div id="state-initial" class="state active">
+      <div class="card" id="run-config-card">
+        <div id="job-select-section" class="field-group">
+          <label class="field-label" id="job-select-label">目标岗位</label>
+          <div class="job-selector">
+            <button type="button" id="job-display" class="job-display placeholder" aria-haspopup="dialog">请选择岗位</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="field-row">
+            <label class="field-label">简历文件</label>
+            <span class="field-hint" id="resume-summary"></span>
+          </div>
+          <!-- 添加简历：整块可点选文件，也接受把文件或文件夹拖进窗口任意位置 -->
+          <button type="button" id="resume-dropzone" class="resume-dropzone">
+            <span class="resume-dropzone-info">
+              <span class="resume-dropzone-title">点击选择或拖入简历文件</span>
+              <span class="resume-dropzone-hint">支持 PDF、Word、TXT、Markdown 和图片；拖入文件夹可批量导入</span>
+            </span>
+          </button>
+          <div class="resume-list" id="resume-list" role="list" aria-live="polite"></div>
+        </div>
+
+        <!-- Start button：岗位未选 / 没有解析成功的简历 / 仍在解析 / 设置没填全时置灰 -->
+        <button id="btn-start" class="btn btn--cta btn--block" disabled>开始评分</button>
+      </div>
+    </div>
+
+    <!-- 执行中状态 -->
+    <div id="state-running" class="state">
+      <div class="card">
+        <div class="card-title" tabindex="-1">
+          执行进度
+          <span id="step-indicator" class="step-indicator" aria-live="polite">等待开始</span>
+        </div>
+
+        <div class="step-item" id="step-1">
+          <div class="step-item-header">
+            <div class="step-item-left">
+              <span class="step-number">1</span>
+              <span class="step-item-title">AI 评分</span>
+            </div>
+            <span class="step-item-status" id="step-1-status">等待中</span>
+          </div>
+          <div class="step-progress">
+            <div class="progress-track">
+              <div class="progress-fill" id="step-1-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+            </div>
+            <span class="progress-pct" id="step-1-pct"></span>
+          </div>
+          <div class="step-msg" id="step-1-msg" aria-live="polite"></div>
+        </div>
+
+        <div class="step-item" id="step-2">
+          <div class="step-item-header">
+            <div class="step-item-left">
+              <span class="step-number">2</span>
+              <span class="step-item-title">导出 Excel</span>
+            </div>
+            <span class="step-item-status" id="step-2-status">等待中</span>
+          </div>
+          <div class="step-progress">
+            <div class="progress-track">
+              <div class="progress-fill" id="step-2-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+            </div>
+            <span class="progress-pct" id="step-2-pct"></span>
+          </div>
+          <div class="step-msg" id="step-2-msg" aria-live="polite"></div>
+        </div>
+
+        <div class="running-actions">
+          <button id="btn-cancel" class="btn btn--ghost">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 完成状态 -->
+    <div id="state-done" class="state">
+      <div class="card">
+        <div class="result-header">
+          <div class="result-icon-circle success" aria-hidden="true">
+            <span class="result-icon-check"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-check"/></svg></span>
+          </div>
+          <div class="result-title" tabindex="-1">全部完成！</div>
+        </div>
+        <div class="result-summary" id="done-summary"></div>
+        <details id="mail-error-details" class="mail-error-details" style="display:none;">
+          <summary><svg class="mail-error-arrow" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-chevron-right"/></svg>邮件发送失败的原因</summary>
+          <div id="mail-error-detail" class="mail-error-detail"></div>
+        </details>
+        <div class="result-actions">
+          <button id="btn-open-dir" class="btn btn--primary"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-folder"/></svg>打开输出目录</button>
+          <button id="btn-restart" class="btn btn--ghost"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-refresh"/></svg>重新开始</button>
+        </div>
+
+        <!-- 完成页结果可视化：统计条 + 档位分布 + 可展开的候选人列表 -->
+        <div id="results-visual" class="results-visual" style="display:none;">
+          <div class="results-title">评分结果</div>
+
+          <div class="results-stats">
+            <div class="stat-cell">
+              <span class="stat-value" id="stat-extracted">0</span>
+              <span class="stat-label">评分人数</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-value" id="stat-passed">0</span>
+              <span class="stat-label">通过人数</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-value" id="stat-avg">0</span>
+              <span class="stat-label">平均分</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-value" id="stat-rate">0%</span>
+              <span class="stat-label">通过率</span>
+            </div>
+          </div>
+
+          <div class="tier-bars" id="tier-bars" role="group" aria-label="档位分布"></div>
+
+          <div class="results-candidates">
+            <div class="results-list" id="results-list" role="list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 错误状态 -->
+    <div id="state-error" class="state">
+      <div class="card">
+        <div class="result-header">
+          <div class="result-icon-circle error" aria-hidden="true">
+            <span class="result-icon-check"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-close"/></svg></span>
+          </div>
+          <div class="result-title" tabindex="-1">执行出错</div>
+        </div>
+        <div class="error-message" id="error-message" role="alert"></div>
+        <div class="result-actions">
+          <button id="btn-retry" class="btn btn--primary">重试</button>
+          <button id="btn-error-back" class="btn btn--ghost">返回</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 简历文本预览弹窗 -->
+  <div id="resume-preview-overlay" class="dialog-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="resume-preview-title">
+    <div class="dialog-box resume-preview-box">
+      <div class="dialog-title" id="resume-preview-title">提取的简历文本</div>
+      <div class="resume-preview-sub" id="resume-preview-sub"></div>
+      <div class="resume-preview-text" id="resume-preview-text" tabindex="0"></div>
+      <div class="dialog-actions">
+        <button id="btn-preview-close" class="btn btn--ghost">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 添加/编辑岗位弹窗 -->
+  <div id="job-dialog-overlay" class="dialog-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="job-dialog-title">
+    <div class="dialog-box">
+      <div class="dialog-title" id="job-dialog-title">添加新岗位</div>
+      <div class="dialog-field">
+        <label for="dialog-job-name">岗位名称</label>
+        <input type="text" id="dialog-job-name">
+      </div>
+      <div class="dialog-field">
+        <label for="dialog-job-desc">岗位描述</label>
+        <textarea id="dialog-job-desc" rows="8" spellcheck="false" placeholder="粘贴转换后的岗位描述，请勿直接粘贴原始岗位 JD"></textarea>
+        <div class="textarea-resize-handle" id="dialog-resize-handle" aria-hidden="true">
+          <svg width="12" height="12" viewBox="0 0 24 24"><use href="#icon-resize"/></svg>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button id="btn-dialog-cancel" class="btn btn--ghost">取消</button>
+        <button id="btn-dialog-save" class="btn btn--primary">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 目标岗位弹窗 -->
+  <div id="job-picker-overlay" class="dialog-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="job-picker-title">
+    <div class="dialog-box">
+      <div class="dialog-title" id="job-picker-title">目标岗位</div>
+      <div class="job-picker-search">
+        <input type="text" id="job-search-input" class="job-picker-search-input" placeholder="搜索岗位…" aria-label="搜索岗位" autocomplete="off" />
+        <button type="button" id="job-search-clear" class="field-icon-btn input-clear" aria-label="清空搜索">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-close"/></svg>
+        </button>
+      </div>
+      <div class="job-picker-list" id="job-picker-list" role="list" aria-live="polite"></div>
+      <div class="empty-state job-picker-empty" id="job-picker-empty" style="display:none;" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <!-- 设置弹窗 -->
+  <div id="settings-overlay" class="dialog-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="dialog-box settings-box">
+      <div class="dialog-title" id="settings-title">设置</div>
+      <!-- 窗口矮时只有表单区滚动，标题与底部按钮固定不动 -->
+      <div class="settings-body">
+        <div class="field-group">
+          <label class="field-label" for="api-url">API 地址（Anthropic 格式）</label>
+          <input type="text" id="api-url" class="input-text" placeholder="https://api.example.com">
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="api-key">API Key</label>
+          <div class="input-wrap">
+            <input type="password" id="api-key" class="input-text" placeholder="sk-...">
+            <button type="button" class="field-icon-btn input-toggle" data-target="api-key" aria-label="显示 API Key" aria-pressed="false">
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-eye-off"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="api-model">模型名称</label>
+          <input type="text" id="api-model" class="input-text" placeholder="gpt-6-…">
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="email-prefix">邮箱地址（可选）</label>
+          <input type="text" id="email-prefix" class="input-text" placeholder="zhangsan@example.com">
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="smtp-pass">邮箱密码</label>
+          <div class="input-wrap">
+            <input type="password" id="smtp-pass" class="input-text" placeholder="邮箱登录密码，或三方客户端安全密码">
+            <button type="button" class="field-icon-btn input-toggle" data-target="smtp-pass" aria-label="显示邮箱密码" aria-pressed="false">
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-eye-off"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="output-row">
+          <span class="output-label">输出目录：</span>
+          <span class="output-dir-field">
+            <span id="output-dir" class="output-path">output/</span>
+            <button id="btn-select-dir" class="field-icon-btn output-dir-btn" aria-label="更改输出目录">
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-folder"/></svg>
+            </button>
+          </span>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button id="btn-settings-close" class="btn btn--ghost">关闭</button>
+        <button id="btn-save-config" class="btn btn--primary">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 历史记录弹窗 -->
+  <div id="history-overlay" class="dialog-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="history-title">
+    <div class="dialog-box history-box" id="history-drawer" tabindex="-1">
+      <div class="dialog-title" id="history-title">历史记录</div>
+      <div class="history-list" id="history-list" role="list"></div>
+      <div class="empty-state history-empty" id="history-empty" style="display:none;">暂无历史记录</div>
+      <div class="history-footer">
+        <span class="data-usage" id="history-usage"></span>
+        <button id="btn-history-clear-all" class="btn btn--link btn--danger-ghost">清空历史记录</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 候选人查询弹窗：跨批次的 AI 评价索引，按姓名（中文 / 拼音）检索 -->
+  <div id="candidate-query-overlay" class="dialog-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="candidate-query-title">
+    <div class="dialog-box candidate-query-box" id="candidate-query-box" tabindex="-1">
+      <div class="dialog-title" id="candidate-query-title">候选人查询</div>
+      <div class="job-picker-search">
+        <input type="text" id="candidate-query-input" class="job-picker-search-input" placeholder="搜索候选人…" aria-label="搜索候选人姓名" autocomplete="off" />
+        <button type="button" id="candidate-query-clear-input" class="field-icon-btn input-clear" aria-label="清空搜索">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-close"/></svg>
+        </button>
+      </div>
+      <div class="empty-state candidate-query-hint" id="candidate-query-hint">输入候选人姓名开始查询</div>
+      <div class="candidate-query-results" id="candidate-query-results" style="display:none;">
+        <div class="results-list" id="candidate-query-list" role="list" aria-live="polite"></div>
+      </div>
+      <div class="dialog-actions">
+        <span class="data-usage" id="candidate-usage"></span>
+        <button id="btn-candidate-query-clear" class="btn btn--link btn--danger-ghost">清空候选人数据</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 历史批次详情弹窗：从历史记录的某一行打开，与历史弹窗互切 -->
+  <div id="batch-detail-overlay" class="dialog-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="batch-detail-title">
+    <div class="dialog-box batch-detail-box" id="batch-detail-box" tabindex="-1">
+      <div class="dialog-title" id="batch-detail-title">批次详情</div>
+      <div class="batch-detail-sub" id="batch-detail-sub"></div>
+      <div class="batch-detail-body" id="batch-detail-body">
+        <div class="results-stats">
+          <div class="stat-cell">
+            <span class="stat-value" id="batch-detail-stat-extracted">0</span>
+            <span class="stat-label">评分人数</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-value" id="batch-detail-stat-passed">0</span>
+            <span class="stat-label">通过人数</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-value" id="batch-detail-stat-avg">0</span>
+            <span class="stat-label">平均分</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-value" id="batch-detail-stat-rate">0%</span>
+            <span class="stat-label">通过率</span>
+          </div>
+        </div>
+        <div class="tier-bars" id="batch-detail-tier-bars" role="group" aria-label="档位分布"></div>
+        <div class="results-candidates">
+          <div class="results-list" id="batch-detail-list" role="list"></div>
+        </div>
+      </div>
+      <div class="empty-state batch-detail-empty" id="batch-detail-empty" style="display:none;">该批次没有评分结果</div>
+    </div>
+  </div>
+
+  <!-- 通用确认弹窗（替代原生 confirm/alert） -->
+  <div id="confirm-overlay" class="dialog-overlay" style="display:none;">
+    <div class="dialog-box confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+      <div class="dialog-title" id="confirm-title"></div>
+      <div class="confirm-message" id="confirm-message"></div>
+      <div class="dialog-actions">
+        <button id="btn-confirm-cancel" class="btn btn--ghost">取消</button>
+        <button id="btn-confirm-ok" class="btn btn--primary">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 容器 -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- 渲染层脚本：共享全局作用域，加载顺序即下方排列顺序，切勿调整 -->
+  <script src="renderer-dom.js"></script>
+  <script src="renderer-widgets.js"></script>
+  <script src="renderer-progress.js"></script>
+  <script src="renderer-results.js"></script>
+  <script src="renderer-resumes.js"></script>
+  <script src="renderer-ipc.js"></script>
+  <script src="renderer-actions.js"></script>
+  <script src="renderer-history.js"></script>
+  <script src="renderer-candidate-query.js"></script>
+  <script src="renderer-jobs.js"></script>
+  <script src="renderer-dialogs.js"></script>
+  <script src="renderer-init.js"></script>
+</body>
+</html>

@@ -1,0 +1,190 @@
+/* ===== Header =====
+   标题区用三列 grid（minmax(0,1fr) / auto / minmax(0,1fr)）：软件名居中列、左侧菜单按钮、
+   右侧版本号各占一列。
+   两侧写 minmax(0,1fr) 而不是 1fr：1fr 的最小值是 auto（= 内容宽度），左列被菜单按钮撑宽后
+   两侧不再等分，中间列就会被推偏；minmax(0,…) 把最小宽度压到 0，两侧严格等分，标题必然落在容器正中。
+   已实测（隐窗加载 index.html，设计宽 656）：三列 = 169.1 / 237.8 / 169.1，标题中心 328 = 窗口正中。
+   版本号靠最右（justify-self:end）：实测右边缘 616 = 卡片右边缘，与卡片严格对齐。 */
+header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  margin: var(--space-1) 0 var(--space-4);
+}
+header h1 {
+  grid-column: 2;
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: var(--leading-tight); /* 18px 属标题档，行高 = 字号 ×1.2（§3，字号越大倍数越小）；顶栏高度由自身内距定，这一行不会把它压矮 */
+  text-align: center;
+  color: var(--text-primary);
+}
+
+/* 版本号：贴最右（左菜单 / 中标题 / 右版本，三列各归各位，标题居中不再有歧义） */
+.app-version {
+  grid-column: 3;
+  justify-self: end;
+  font-size: var(--text-xs); /* 版本号：最小辅助标签档 */
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* ===== 左上角菜单（「设置」与「历史记录」的唯一入口） ===== */
+.menu-wrap {
+  position: relative; /* 下拉面板的定位基准 */
+  grid-column: 1;
+  justify-self: start;
+}
+.menu-btn {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 由几何反推（§2）：18 图标在 32 钮里居中 → 两侧各留 (32−18)/2 = 7。
+     左那 7 用负外边距还给页面，于是「字形」仍落在卡片左缘 x=40，而 32×32 的
+     悬停/展开底色框以字形为中心（框 33→65、中心 49 = 字形中心 49）。
+     少这 7px，底色框就整块右偏 7px，看着像没对准图标 */
+  margin-left: -7px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  /* 四态色取值见 tokens.css 的 --icon-* 四行（这是跨文件的图标控件，不在 .field-icon-btn 一族里） */
+  color: var(--icon-muted);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+}
+.menu-btn:hover {
+  /* 菜单钮挂在页面底上（header 无底色），底色不能取 --bg-page / --bg-neutral-tint——
+     前者现在就是页面白，后者白页上也几乎看不出，悬停会「没反应」。用下陷面那一档才看得出 */
+  background: var(--bg-subtle);
+  color: var(--icon-hover);
+}
+.menu-btn:active {
+  transform: scale(0.98); /* 纯图标按钮按下：整块收缩（无文字可压缩，用缩放给反馈）。
+                             幅度取 §8 的 .97–.98 档——0.94 收缩过狠，按下去像被「捏了一下」 */
+  color: var(--icon-active); /* 按下再深一档（--icon-* 阶梯，见 tokens.css） */
+}
+/* 展开态：与来源分段/下拉的「选中」同色（10% 浅蓝底 + 蓝字），一眼看出菜单开着 */
+.menu-btn[aria-expanded="true"] {
+  background: var(--bg-accent-tint-selected);
+  color: var(--color-accent-strong);
+}
+.menu-btn svg {
+  display: block;
+}
+
+/* 下拉面板：挂在按钮左下方向下展开。视觉与 .custom-select-menu 同源（白底/描边/圆角/阴影/入出场 keyframes），
+   transform-origin 落在左上角 → 面板像从按钮里长出来，而不是凭空出现在半空 */
+.menu-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0; /* = .menu-wrap 左缘 = 卡片左缘，与触发按钮同一条竖线 */
+  min-width: 160px;
+  z-index: var(--z-dropdown);
+  display: flex;
+  flex-direction: column;
+  gap: 2px; /* 选项胶囊间的白缝：同 .custom-select-menu，刻意收紧到 2px（仅此微缝用） */
+  padding: var(--space-1);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card); /* 与 .custom-select-menu 同档：浮层描边取最浅，靠阴影分层（用户反馈描边太重） */
+  border-radius: var(--radius-input);
+  box-shadow: var(--shadow-dropdown); /* 下拉专属浅阴影（同 .custom-select-menu），不跟弹窗那档 */
+  transform-origin: top left;
+  animation: menu-in var(--dur-fast) var(--ease-out);
+  -webkit-app-region: no-drag;
+}
+/* 收起退场：与 menu-in 沿同路径镜像（menu-out），forwards 停帧在透明态，播完由 JS 隐藏不会闪回 */
+.menu-panel--closing {
+  animation: menu-out var(--dur-fast) var(--ease-out) forwards;
+  pointer-events: none;
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4); /* 与 .custom-select-option 同为「下拉选项行」，内距取同一档（原 12px 不在 8 网格上） */
+  border: none;
+  border-radius: var(--radius-input);
+  background: none;
+  font-family: inherit;
+  font-size: var(--text-md);
+  color: var(--text-primary);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+.menu-item svg {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  /* 光学对齐（由实测反推，非随手值）：图标盒和文字行框都是「盒子居中」，但中文在字体里
+     坐得比行框中线低一点点——14px 字号下约 0.5px。于是图标相对文字的「墨迹」看着偏高半像素
+     （齿轮这种上下对称的图标最显眼）。下移半像素后，实测图标与文字的墨迹中线重合（差 ≤0.2px）。
+     改字号要重新量：偏移量按 0.035em 走，14px → 0.5px、16px → 0.55px */
+  transform: translateY(0.5px);
+}
+/* person_search（weight 600）的墨迹在 960 格里偏右下（x 106~960、y -836~0）：18px 的盒子里
+   墨迹中线比齿轮/时钟低 1.17px、偏右 1px。这里抵掉这段偏移（上面那条 0.5px 是替中文下坐
+   补的，这枚字形自带下坐，所以纵向只抵 1.17 - 0.5 = 0.67），三枚图标的墨迹中线与
+   「图标→文字」间距才一致。数值由 getBBox 实测反推，改尺寸或换字形要重测 */
+#btn-candidate-query svg {
+  transform: translate(-1px, -0.7px);
+}
+.menu-item:hover {
+  background: var(--bg-accent-tint); /* 悬停 = 5% 淡底（同下拉选项），字色与图标都不变 */
+}
+.menu-item:active {
+  background: var(--bg-accent-tint-selected); /* 按下 = 选中档（10%），与列表行/选项行统一：按下即预览选中态 */
+}
+
+/* ===== State ===== */
+.state {
+  display: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+.state.active {
+  display: flex;
+  flex: 1; /* 当前页填满 #app 剩余高度，宽/高窗口内容不悬在页面中段 */
+  min-height: 0;
+  animation: state-in var(--dur-normal) var(--ease-out);
+}
+
+/* 主界面初始态：状态栏 + 运行配置卡两块的纵向节奏。
+   状态条必须贴在标题正下方——原先整块 justify-content:center，把「CDP 代理已就绪」也推到了版面中段，
+   离标题一百多像素，看着像掉队的一行。改成从顶部顺排，状态条就回到标题下沿 16px 处。
+   设置卡已搬进菜单弹窗，首页只剩这两块，竖直方向才有留白可谈。 */
+#state-initial {
+  gap: var(--space-4); /* 卡间 16px（比紧凑档 12 再松一格，配合外扩边距给卡片更多呼吸） */
+  justify-content: flex-start;
+}
+/* 运行配置卡再让开一档：状态条贴顶后卡片紧跟其下显得「顶头」，这里补一段页面级留白。
+   取 --space-8(32) = §2 的「页面级留白」档，不新造值（此前写 7vh≈50px，不落在 8 网格上）。
+   注意固定值只能兑现「让开一档留白」，兑现不了「重心固定落在窗口 40% 高度」——
+   卡片高度随来源切换变化（目标岗位 / 指定目标岗位 / 自动打招呼等区块按来源出现），比例钉不住，别照这句反推数值 */
+#state-initial > #run-config-card {
+  margin-top: var(--space-8);
+}
+/* ===== 执行进度页 =====
+   标题、步骤 1/2/3 与按钮紧凑靠上、等距排列（不随窗口高度拉开）；卡片不拉满整页、
+   按钮不贴底——下方留白由页面底色承接（用户要求「按钮不要贴底，有空白就有空白」）。 */
+#state-running.active {
+  gap: 0;
+}
+#state-running.active > .card {
+  gap: var(--space-2); /* 标题→步骤1、步骤1→2、2→3、3→按钮 等距 8px（原 12px 旧档收敛） */
+}
+
+/* 隐藏输入框自带的一键清空 ×（Chromium 原生，悬浮/有内容时出现） */
+input::-webkit-clear-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+
+
+

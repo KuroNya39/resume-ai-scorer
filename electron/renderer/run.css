@@ -1,0 +1,212 @@
+/* ===== Step Items ===== */
+.step-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.step-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.step-item-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.step-number {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm); /* 步骤编号 = 内嵌小组件，radius-sm(4) 收敛历史 6px */
+  background: var(--bg-neutral-tint);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  /* 步骤号是「数字数据」（§3）：等宽后 1/2/3/4 在 24px 方框里才逐个居中——
+     比例数字里「1」比「0」窄，不设的话每个步骤的编号看着都偏一点 */
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  transition: background-color var(--transition-normal), color var(--transition-normal);
+}
+.step-item[data-state="running"] .step-number {
+  background: var(--color-accent-fill);
+  color: var(--text-on-accent);
+  animation: step-pulse 1.6s var(--ease-in-out) infinite;
+}
+.step-item[data-state="done"] .step-number {
+  background: var(--color-success-fill);
+  color: var(--text-on-accent);
+  animation: step-pop var(--dur-normal) var(--ease-out);
+}
+.step-item-title {
+  font-size: var(--text-md);
+  font-weight: 400; /* 步骤标题不加粗：所在行层次靠左侧步号色块与右侧状态文字 */
+  color: var(--text-primary);
+  transition: color var(--transition-normal);
+}
+.step-item[data-state="waiting"] .step-item-title {
+  color: var(--text-muted);
+}
+.step-item-status {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.step-item[data-state="running"] .step-item-status {
+  color: var(--color-accent-strong); /* 运行中高亮靠蓝字 + 数字/进度条，状态属辅助行不加粗 */
+}
+.step-item[data-state="done"] .step-item-status {
+  color: var(--color-success-strong);
+}
+.step-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.progress-track {
+  flex: 1;
+  height: 8px;
+  background: var(--border-card);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  transition: width var(--transition-slow);
+}
+.step-item[data-state="done"] .progress-fill {
+  background: var(--color-success);
+}
+.progress-pct {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.step-msg {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  line-height: var(--leading-compact);
+  min-height: 16px;
+}
+
+/* ===== Running Actions ===== */
+.running-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+
+/* ===== Result Header ===== */
+.result-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0 0; /* 下侧不再自带留白，让「结果摘要」到标题、到按钮的间距一致（都由 flex gap 决定） */
+}
+.result-icon-circle {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.result-icon-circle.success {
+  background: var(--color-success-fill);
+}
+.result-icon-circle.error {
+  background: var(--color-error-fill);
+}
+.result-icon-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-on-accent);
+}
+.result-title {
+  font-size: var(--text-xl); /* 完成页标题档：xl(18)，与页头标题同档 */
+  font-weight: 600;
+  line-height: var(--leading-tight); /* 18px 属标题档，行高 = 字号 ×1.2（§3，字号越大倍数越小），不跟正文的 ×1.5 */
+  color: var(--text-primary);
+}
+
+/* ===== Result Summary ===== */
+.result-summary {
+  font-size: var(--text-md);
+  color: var(--text-secondary);
+  text-align: center;
+  line-height: var(--leading-loose);
+  padding: var(--space-1) 0;
+  white-space: pre-line;
+  word-break: break-word;
+}
+
+/* ===== 邮件失败折叠说明 ===== */
+.mail-error-details {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  border-radius: var(--radius-md);
+  background: var(--bg-warning);
+  padding: var(--space-2) var(--space-4);
+  line-height: var(--leading-normal);
+}
+.mail-error-details summary {
+  cursor: pointer;
+  color: var(--color-warning-strong); /* 靠琥珀色字区分，展开项不加粗 */
+  user-select: none;
+  /* 这一条**刻意不设 hover / active 底色**（§8 五态底线的具名例外，不是漏写）。
+     它整块是一层琥珀浅底，再叠一层同色的悬停底就有「两层黄套在一起」的观感，
+     可点性改由 cursor:pointer + 展开时旋转的箭头承担（箭头转动是状态反馈，见上）。
+     对比度不是这里的理由：字取 --color-warning-strong，在浅黄底与加深一档的黄底上都有余量
+     （具体数值见 tokens.css 黄族的注释）—— 是刻意不给，不是忘了。
+     不要顺手加一条 :hover 了事；真要加，先想清楚这层黄要不要换成一档中性底。 */
+
+  /* 收起/展开用精灵图箭头，不用浏览器默认的 ▸ 三角形（§7：Unicode 字形不当图标）。
+     默认三角先关掉：Firefox 用 list-style，Chromium 用 ::-webkit-details-marker */
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  list-style: none;
+}
+.mail-error-details summary::-webkit-details-marker { display: none; }
+/* 收起指向右、展开转 90° 指向下（§7：方向箭头由 CSS rotate 转向，不换图标） */
+.mail-error-arrow {
+  flex: none;
+  transition: transform var(--transition-fast);
+}
+.mail-error-details[open] .mail-error-arrow { transform: rotate(90deg); }
+.mail-error-detail {
+  margin-top: var(--space-2);
+  white-space: pre-line;
+  color: var(--text-secondary);
+}
+
+/* ===== Result Actions ===== */
+.result-actions {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: center;
+}
+
+/* ===== Error Message ===== */
+.error-message {
+  background: var(--bg-error);
+  border-radius: var(--radius-md); /* 结果错误提示条，radius-md 档 */
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-md);
+  color: var(--color-error-strong);
+  line-height: var(--leading-normal);
+  word-break: break-all;
+}
+

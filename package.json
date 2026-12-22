@@ -1,0 +1,41 @@
+{
+  "name": "resume-ai-scorer",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "简历 AI 评分助手：读取 PDF/DOCX/图片等格式的简历文件，按目标岗位 JD 由 AI 匹配评分并导出 Excel",
+  "author": {
+    "name": "KuroNya39",
+    "url": "https://github.com/KuroNya39"
+  },
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "homepage": "https://github.com/KuroNya39/resume-ai-scorer",
+  "main": "electron/main.mjs",
+  "scripts": {
+    "test:email": "node --test scripts/send-candidates-email.test.mjs",
+    "icon": "node scripts/process-icon.mjs",
+    "start": "electron .",
+    "make-ico": "node scripts/make-ico.mjs",
+    "pack": "node build.mjs"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "buffer": "^5.5.0",
+    "core-util-is": "^1.0.3",
+    "exceljs": "^4.4.0",
+    "iconv-lite": "^0.7.2",
+    "mammoth": "^1.13.1",
+    "nodemailer": "^6.9.0",
+    "pdfjs-dist": "^6.5.438",
+    "pinyin-pro": "^3.29.4",
+    "tesseract.js": "^7.0.0",
+    "word-extractor": "^1.0.4"
+  },
+  "devDependencies": {
+    "electron": "^42.3.0",
+    "electron-builder": "^26.8.1",
+    "png-to-ico": "^3.0.1",
+    "rcedit": "^5.0.2",
+    "sharp": "^0.34.5",
+    "unzipper": "^0.12.5"
+  }
+}

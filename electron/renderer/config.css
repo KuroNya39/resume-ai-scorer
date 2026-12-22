@@ -1,0 +1,743 @@
+/* ===== 岗位选择器 ===== */
+.job-selector {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+}
+.job-display {
+  font-family: inherit;
+  font-size: var(--text-md);
+  color: var(--text-primary);
+  font-weight: 400; /* 控件当前值：与输入框/下拉等值显示一致，走正文常规 */
+  padding: 0 var(--space-4);
+  height: 40px; /* 与「提取数量」输入框同高（40px，落在 8px 网格），行内并排时顶底对齐 */
+  background: var(--bg-card);
+  border: 1px solid var(--border-input); /* 选中岗位后也是普通灰框，同其它输入/下拉控件 */
+  border-radius: var(--radius-input); /* 岗位选择框同输入/下拉档位 8px，收敛历史 6px */
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: border-color var(--transition-fast), color var(--transition-fast),
+    background-color var(--transition-fast), transform var(--transition-fast);
+}
+.job-display:hover {
+  /* 只改描边，与同族的 .custom-select-trigger:hover 一字不差地一致——它和它一样是「选择框触发器」，
+     底子是灰描边（见上方 border 注释「选中岗位后也是普通灰框，同其它输入/下拉控件」）。
+     原先这里铺了一层 --bg-neutral-tint(#f8fafc)：白卡上和白底只差一点点，等于悬停没反应；
+     改铺 --bg-subtle 又能看出「框里填了一块灰」，与同族控件不一致。悬停的回应交给描边变蓝 */
+  border-color: var(--color-accent);
+}
+/* 下拉式触发器按下收缩一档，与 .custom-select-trigger 同一套反馈（§8 可缩放控件） */
+.job-display:active {
+  transform: scale(0.98);
+}
+.job-display.placeholder {
+  color: var(--text-muted);
+  font-weight: 400;
+  background: var(--bg-card);
+  border: 1px dashed var(--border-input);
+  cursor: pointer;
+}
+.job-display.placeholder:hover {
+  border-color: var(--color-accent); /* 描边按非文本门槛 3:1，accent 在 5% 淡底上是 3.32，够用 */
+  color: var(--color-accent-strong); /* 但字是文本门槛 4.5：accent 在 5% 淡底上只有 3.32，深一档后 5.76（§9） */
+  background: var(--bg-accent-tint);
+}
+
+/* ===== Job picker search ===== */
+.job-picker-search {
+  position: relative;
+  margin-bottom: var(--space-2);
+}
+/* 搜索框复用弹窗输入框的基础样式（见 .dialog-field input）；清空按钮右侧留位统一在 overlays.css 声明 */
+.job-picker-search-input {
+  font-family: inherit;
+}
+.job-picker-list {
+  max-height: 400px;
+  overflow-y: auto;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-input); /* 岗位列表同下拉菜单档位 8px */
+}
+.job-picker-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-md);
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-card);
+  transition: background var(--transition-fast); /* 用组合 token，别只写 --dur-*：那样 duration 有了、缓动落回 CSS 默认的 ease，
+                                                    与全站 --ease-in-out 差一档（§5：缓动一律取 token） */
+  -webkit-app-region: no-drag;
+}
+.job-picker-item:last-child {
+  border-bottom: none;
+}
+.job-picker-item:hover {
+  background: var(--bg-accent-tint); /* 悬停未选中行 = 5% 淡底（同来源分段按钮），字色不变 */
+}
+/* 按下 = 选中档（10%），全站按下底色统一取这一档：按下即预览「松手后会变成的样子」（§8）。
+   放在 :hover 之后，同权重靠源顺序取胜。
+   选中行按下时本行打不过 .job-picker-item.selected:hover(0,3,0)，走的仍是 15%——
+   那是「悬停 + 选中」，本就比单纯按下深一档，无差 */
+.job-picker-item:active {
+  background: var(--bg-accent-tint-selected);
+}
+.job-picker-item-name {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+  padding: var(--space-1) 0;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  line-height: var(--leading-compact);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  color: inherit;
+}
+/* 「＋ 添加新岗位」是列表里的一行，只把实线底边换成虚线作区分；
+   静置底色与悬停底色一律沿用上面 .job-picker-item 那套，不再自写 2% / 6% 的洗涤
+   （accent 洗涤只有 --bg-accent-tint 三档，见 tokens.css） */
+.job-picker-add {
+  border-bottom: 1px dashed var(--border-card);
+}
+.job-picker-add .job-picker-item-name {
+  /* 字色同选中态取 --color-accent-strong：这一行也是 .job-picker-item，悬停照样铺 5% 淡蓝底，
+     base 在那层底上只有 3.32:1（§9 的文本门槛是 4.5），深一档后 5.76 */
+  color: var(--color-accent-strong);
+  /* 600 —— 曾因「同一张列表里和『已选中』撞信号」降到 400，**用户定稿改回 600**，别再降：
+     这一行是列表里的动作入口（不是一条可选的数据），读起来该与被选中的岗位同一量级，
+     降下去反倒像「次要的一条」。两者仍然分得清——它没有 10% 浅蓝底、底边是虚线，
+     选中行有浅蓝底、底边是实线，底色与边型两条通道都在 */
+  font-weight: 600;
+}
+.job-picker-item.selected .job-picker-item-name {
+  color: var(--color-accent-strong); /* 选中态的字坐在 10% 浅蓝底上：base 只有 3.14:1，深一档后 5.44（§9） */
+  font-weight: 600;
+}
+/* 这里原有 ::before { content: '✓ ' } 的勾号前缀，已删：
+   §7 规定 Unicode 字形（✔ ✓）不当图标，且选中态靠「10% 浅蓝底 + accent 蓝字 + 600」
+   三通道已经足够（§8/§9 只要求底色 + 字色双通道），勾号是多余的一层，
+   也与下拉选中项（.custom-select-option.selected 无勾号）不一致 */
+.job-picker-item.selected {
+  background: var(--bg-accent-tint-selected); /* 选中 = 10% 浅蓝底（同来源分段按钮/下拉选中） */
+}
+.job-picker-item.selected:hover {
+  background: var(--bg-accent-tint-active); /* 悬停选中的行：底色加深一档（15%） */
+}
+.job-picker-item-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+/* 列表内小操作按钮：编辑、删除同为灰色描边（.btn--ghost），都收成小号，不抢弹窗底部的大按钮。
+   删除曾经走红描边（.btn--danger-ghost），与旁边的编辑并排显得「更重一级」，已统一（用户要求） */
+.job-picker-item-actions .btn {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+}
+.job-picker-item-actions .btn--ghost {
+  border-color: var(--border-input);
+}
+
+/* ===== 添加/编辑岗位弹窗（置顶于目标岗位弹窗之上） ===== */
+/* 基底 .dialog-overlay 是 var(--z-overlay)=1000，这里必须更高，否则会被目标岗位弹窗盖住 */
+#job-dialog-overlay {
+  z-index: calc(var(--z-overlay) + 1);
+}
+
+
+/* ===== Card ===== */
+.card {
+  background: var(--bg-card);
+  border: none;                       /* 去描边：原先靠页面底色衬出白块；页面改纯白后卡与页同色，
+                                         轮廓只剩 --shadow-card。嫌发平就在此补一条 --border-card 描边 */
+  border-radius: var(--radius-card);
+  padding: var(--space-4); /* 卡片内距 16，同 v1.9.11 的舒适观感 */
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+/* 运行配置卡：卡片标题已去掉，上、下内距 16 → 24（8 网格一档）补足呼吸；左右仍 16。
+   行间距从默认的 8 一路提到 24（两档）：卡里是「来源 / 岗位 / 数量 / 复选 / 按钮」几组功能各异的控件，
+   8px 会让它们糊成一片。16 已能分组，24 是「相关组之间」这一档（§2），
+   在只有这一张卡的首页上留着更松弛——卡片自己高一点，重心也跟着上移，和 §6 的构图一致 */
+#run-config-card {
+  padding: var(--space-6) var(--space-4);
+  gap: var(--space-6);
+}
+.card-title {
+  font-size: var(--text-lg); /* 模块标题档：比 field-label(14) 大一号，靠字号分层（字色保持次级不过黑） */
+  font-weight: 600;
+  line-height: var(--leading-tight); /* 16px 属标题档，行高 = 字号 ×1.2（§3，字号越大倍数越小），不跟正文的 ×1.5 */
+  color: var(--text-secondary); /* 模块标题用次级字色：与下方说明文字拉开一档但不过黑（用户反馈 #0f172a 太深） */
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.step-indicator {
+  font-size: var(--text-sm);
+  font-weight: 400; /* 辅助灰字：走正文常规，不作强调 */
+  color: var(--text-muted);
+  background: var(--bg-neutral-tint);
+  padding: var(--space-1) var(--space-2);
+  line-height: var(--leading-tight);
+  border-radius: var(--radius-sm); /* 内嵌徽标，radius-sm 档 */
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== Field Group ===== */
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.field-label {
+  font-size: var(--text-md); /* 字段标签档：与正文同档 14px */
+  font-weight: 400; /* 标签不加粗：靠 --text-secondary 次级色与正文/输入值区分 */
+  color: var(--text-secondary);
+}
+/* ===== 按钮加载态 ===== */
+button.is-loading {
+  position: relative;
+  cursor: wait;
+  pointer-events: none;
+}
+button.is-loading::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  /* 与文字的间距交给按钮自己的 flex gap（.btn 是 inline-flex + gap: --space-2）。
+     这里别再写 margin-right：两者会叠加成 16px，转圈和文字之间空出一大截 */
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: var(--radius-full);
+  vertical-align: -2px;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ===== 空状态 ===== */
+.empty-state {
+  padding: var(--space-4);
+  text-align: center;
+  color: var(--text-muted);
+  /* 与列表行（.job-picker-item，14px）及弹窗里的空态（历史记录 / 批次详情）同档；
+     12px 会让「未找到匹配的岗位」明显比上下岗位名小一号 */
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+}
+/* 目标岗位弹窗的空态不是可选项：它不在 .job-picker-list 里（那圈边框是给岗位行用的），
+   而是列表下面单独的一句居中灰字，与候选人查询的「未找到匹配的候选人」同一个样子。
+   只补一点与上方列表的间距 */
+.job-picker-empty {
+  margin-top: var(--space-2);
+}
+
+/* ===== 按钮体系（统一 .btn 基底 + 语义变体 + 尺寸） ===== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-md);
+  font-weight: 400; /* 普通按钮不加粗（靠边框/底色识别），加粗只留给主 CTA .btn--cta */
+  line-height: var(--leading-compact);
+  border: 1px solid transparent;
+  border-radius: var(--radius-btn);
+  cursor: pointer;
+  user-select: none;
+  -webkit-app-region: no-drag;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast),
+    box-shadow var(--transition-fast), transform var(--transition-fast), translate var(--transition-fast);
+}
+/* 悬停总则（§8）：**浅底加深、深底变浅**，只改底色，不上浮。
+   原先每个按钮悬停都 translateY(-1px) 上浮，与「有的变色、有的上浮」的观感混杂，
+   统一去掉；唯一例外是主 CTA「开始提取分析」（旧写法 .btn--primary.btn--lg，现为 .btn--cta），见下方。
+   按下仍是整块 scale(.98)（§8 按压反馈），不再叠 translateY */
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.btn:disabled {
+  background: var(--color-disabled-bg);
+  color: var(--color-disabled-text);
+  border-color: transparent;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* 变体。悬停一律遵守上面那条总则（浅底加深 / 深底变浅），只改底色、不上浮、不加悬停影；
+   按下不再单独给色，统一交给 .btn:active 的 scale(.98)（少了按下的深色，但按压反馈由缩放承担） */
+.btn--primary { background: var(--color-accent-fill); color: var(--text-on-accent); }
+.btn--primary:hover:not(:disabled) { background: var(--color-accent-fill-hover); } /* 深底 → 变浅一档（幅度为什么小，见 §1） */
+/* 蓝描边 + 蓝字一律取 strong 档：锚点蓝在白底上只有 3.51，做描边够 3:1、做字不够 4.5（§9）。
+   描边与文字同色（§8），所以两处用同一个 token */
+.btn--secondary { background: var(--bg-card); color: var(--color-accent-strong); border-color: var(--color-accent-strong); }
+.btn--secondary:hover:not(:disabled) { background: var(--bg-accent-tint); } /* 白底 → 加深（5% 淡底） */
+.btn--ghost { background: transparent; color: var(--text-secondary); border-color: var(--border-input); }
+/* 白底 → 加深一档。原先取 --bg-neutral-tint(#f8fafc)，在白卡上几乎看不出，
+   等于「悬停没反应」；改用下陷面那一档 --bg-subtle(#f1f5f9)，轮廓才读得出来 */
+.btn--ghost:hover:not(:disabled) { background: var(--bg-subtle); color: var(--text-primary); }
+/* 破坏性操作（删除岗位/清空历史）用红底白字，重操作一眼可辨；不用红描边以免和次要红字链接混淆 */
+.btn--danger { background: var(--color-error-fill); color: var(--text-on-accent); border-color: var(--color-error-fill); }
+.btn--danger:hover:not(:disabled) { background: var(--color-error-fill-hover); border-color: var(--color-error-fill-hover); } /* 深底 → 变浅一档（同蓝族） */
+/* 运行区按钮（取消）用按钮自带居中对齐；图标与文字间距收小一档 */
+.running-actions .btn { gap: var(--space-1); }
+.btn--retry:hover:not(:disabled) { border-color: var(--color-error-strong); color: var(--color-error-strong); }
+
+/* 尺寸 */
+.btn--sm { padding: var(--space-1) var(--space-2); font-size: var(--text-sm); }
+/* 纯图标按钮：把 .btn--sm 的横向内距换成正方形，边长取「同一行文字按钮的高度」——
+   文字按钮高 = 12(字) × 1.4(行高) + 4×2(内距) + 1×2(描边) ≈ 27px。
+   这是由几何反推的值（同 §3 的「反推内距」一类）：改了 .btn--sm 的内距 / 行高 / 字号，
+   这 27 必须同步算一遍，否则图标钮会比旁边的文字钮矮一截、上下不齐。
+   图标尺寸不在这里定，由调用方写在 svg 上，走 currentColor 随字色；
+   定多大按**墨迹等高**（§7「墨迹微调」），不要照抄某个数字——现存的调用方取的是 18 / 20
+   而不是 16，因为这两个字形的墨迹本身偏窄。纯图标钮没有文字兜底，必须带 aria-label（§9） */
+.btn--icon {
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  gap: 0;
+}
+/* 无框无底：图标钮「就一枚图标」，不要外圈底色 / 描边（用户要求）。
+   这里写死 transparent 与 `.btn` 底子重复，是防着将来有人给它叠一个带描边的变体冒出方框；
+   反馈全靠图标变色 + 按下缩放，五态齐全（§8），不搭配任何变体（下方四态色规则即为此） */
+.btn--icon,
+.btn--icon:hover:not(:disabled) {
+  border-color: transparent;
+  background: transparent;
+}
+/* 禁用态用双类提权（0,3,0）：要压住 .btn:disabled 的灰底（0,2,0）。
+   字色取 --icon-disabled（比静置**更浅**），不叠 opacity —— 禁用是「退到后面去」 */
+.btn.btn--icon:disabled {
+  background: transparent;
+  border-color: transparent;
+  color: var(--icon-disabled);
+}
+.btn--block { display: flex; width: 100%; }
+
+/* 主 CTA「开始提取分析」——**自成一档，不叠 .btn--primary / .btn--lg**。
+   它是悬停总则的唯一例外（§8）：唯一一枚「上浮 + 悬停影」的按钮（底色变浅与常规实心钮同档），
+   与常规实心钮的「只平稳变色」区分开。
+   曾经的做法是叠 `.btn--primary.btn--lg` 再用**双类提权（0,5,0）**去压 `.btn--primary:hover`（0,4,0）——
+   压是压住了，但那是一场权重战争：变体一挪位、或者将来谁再给它加一个类，就会悄没声地失效。
+   现在把 accent 实心底 + 大号尺寸 + 自己的悬停态全写在同一个类里（都是 0,3,0），不压任何人。
+   尺寸：lg(16) 字号 + 8px 垂直内距 → 高约 40px（前导播放图标已去掉，纯文字）。
+   **除它以外不要再有第二枚按钮用这个类**：这些值（尤其是那个悬停影和上浮）是全站专属的例外，
+   多一枚就变成「有的按钮上浮有的不浮」的老问题——那正是当初统一掉 translateY 的原因 */
+.btn--cta {
+  background: var(--color-accent-fill);
+  color: var(--text-on-accent);
+  border-color: transparent;
+  padding: var(--space-2) var(--space-6);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+.btn--cta:hover:not(:disabled) {
+  /* 底色与常规实心钮同一档变浅；独有的只是「上浮 + 悬停影」（§8 的唯一例外）。
+     上浮走 translate、按下 scale 走 transform，两条属性互不覆盖——为什么，见 §8「别让悬停和按下争同一个属性」 */
+  background: var(--color-accent-fill-hover);
+  box-shadow: 0 4px 15px rgba(var(--color-accent-rgb), 0.3);
+  translate: 0 -1px;
+}
+
+/* 链接式小按钮：轻动作的紧凑档（白底 + 12px 字 + 更小的内距）。
+   蓝字本体现在已无任何在用按钮（最后一只「历史记录」已转 btn--secondary），
+   只剩「清空历史记录」借它的尺寸；红字由下面的 .btn--danger-ghost 叠上 */
+.btn--link {
+  background: var(--bg-card);
+  color: var(--color-accent-strong);
+  border-color: var(--border-input);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+}
+.btn--link:hover:not(:disabled) { border-color: var(--color-accent-strong); background: var(--bg-accent-tint); }
+
+/* 幽灵危险钮：清空历史这类「轻量破坏性动作」。
+   （历史记录行内的删除钮不走这一档：它是无框图标钮，与「打开目录」同为灰色，
+     破坏性语义由垃圾桶字形 + 确认弹窗承担，见 renderer-history.js 的说明）
+   描边钮一律「描边与文字同色」——secondary 蓝描边蓝字、ghost 灰描边灰字、本档红描边红字。
+   （历史遗留：删除与清空曾是「灰描边 + 红字」，与蓝描边蓝字并存两套「这个不一样」的表达，
+     同一层级的差异却用了边框和字色两种机制，读起来像没做完；用户要求统一）
+   只做描边浅底、不做红底白字：后者留给确认弹窗里的 .btn--danger，重操作与轻操作一眼可分 */
+.btn--danger-ghost {
+  background: transparent;
+  color: var(--color-error-strong);
+  border-color: var(--color-error-strong);
+}
+.btn--danger-ghost:hover:not(:disabled) {
+  background: rgba(var(--color-error-rgb),0.10); /* 浅底加深：0.06 → 0.10（0.06 在白卡上几乎看不出） */
+  border-color: var(--color-error-strong);
+  color: var(--color-error-strong);
+}
+/* 无框图标钮自带四态色（不搭配任何变体，见上）。
+   历史记录行的两个图标钮（删除 / 打开目录）都是它：删除原先是红色，
+   用户要求与打开目录统一成灰——破坏性语义改由「垃圾桶字形 + 删除确认弹窗」承担 */
+.btn--icon { color: var(--icon-muted); }
+.btn--icon:hover:not(:disabled) { color: var(--icon-hover); }
+.btn--icon:active:not(:disabled) { color: var(--icon-active); }
+
+/* ===== 设置弹窗（原首页折叠卡，v1.12.0 搬进弹窗） =====
+   高度封顶 90vh、表单区自己滚，标题与底部按钮固定不动 —— 窗口拉矮时用户看到的永远是
+   「标题 + 可滚的表单 + 保存按钮」，按钮不会被挤出可视区。
+   为什么是 90vh 而不是原来的 78vh：五个字段组的自然高度实测 550px，78vh 在设计视口(720)下只有
+   562px，只剩 11px 余量 —— 稍矮一点的窗口就溢出、表单区开始滚，用户反馈「内容一页放不下」。
+   90vh = 648px，留出 98px 余量，正常窗口下永远不需要滚。 */
+.settings-box {
+  /* 宽度沿用 .dialog-box 的 504px，不重复声明：两个类都挂在同一元素上，重复写只会
+     在基底改宽度时留下一个悄悄不同步的旧值（.confirm-box / .history-box 是有意改宽，才覆写） */
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+.settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4); /* 字段组之间 16px，与弹窗内其它字段的节奏一致 */
+  overflow-y: auto;
+  overscroll-behavior: contain; /* 表单区滚到顶/底后不再把滚动链传给遮罩背后的主界面（同 .history-list） */
+  min-height: 0; /* 允许被压到内容高度以下，flex 子项的滚动才会真正生效 */
+  padding-bottom: var(--space-1); /* 滚到底时最后一行不贴死底部按钮 */
+  /* 左右各留一档，给输入框的聚焦环（--ring-input，向外 3px）腾出可画的地方。
+     根因：本元素是滚动容器（overflow-y:auto），按规范 overflow-x 会从 visible **自动变成 auto**，
+     而**裁切线是内距盒（padding box）**——无边框时它就等于边框盒外缘；输入框又是 width:100%
+     正好顶满内容盒，环的左右两边就落在裁切线外，看着像被白边抹掉（用户反馈「聚焦环左右没显示全」）。
+     注意：**只加 padding 是没用的**，内距盒不会因为 padding 而向外长；管用的是给容器自己挂
+     等量负外边距 —— 边框盒连同内距盒一起向两侧各撑出 4px，裁切线随之退到环外 1px，
+     而内容盒被 padding 推回原位，于是输入框的位置与宽度一个像素都不动（实测 100.34 / 456 改前改后一致）。
+     顺带：竖向滚动条(5px)吃掉的宽度与改动前完全相同（撑大 8 再让出 8），不会多缩。
+     内距与负外边距是一对、必须同值：只改一个就会出现横向溢出 → 多出一条横向滚动条 */
+  padding-left: var(--space-1);
+  padding-right: var(--space-1);
+  margin-left: calc(-1 * var(--space-1));
+  margin-right: calc(-1 * var(--space-1));
+}
+
+/* ===== Input Text ===== */
+.input-text {
+  width: 100%;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-input);
+  font-size: var(--text-md);
+  outline: none;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-family: inherit;
+  transition: border-color var(--transition-fast);
+  -webkit-app-region: no-drag;
+}
+.input-text:hover:not(:disabled) {
+  border-color: var(--color-accent); /* 悬停描边变 accent（§8 输入框四态之一，同 .dialog-field input） */
+}
+.input-text:focus {
+  border-color: var(--color-accent);
+  box-shadow: var(--ring-input); /* 输入框浅聚焦环：tokens --ring-input 单源 */
+}
+/* .input-text:disabled 与 .input-number:disabled 的共用规则在文件上方（.input-number 那一节） */
+.input-text::placeholder {
+  color: var(--text-muted);
+}
+/* 右侧带图标（眼睛）的密码框：给图标留位 */
+.input-wrap .input-text {
+  padding-right: 40px;
+}
+/* 这里原有「编辑岗位：名称只读态」的 .input-readonly 两条规则，已删——
+   v1.10.2 起岗位名称与描述一样可改，那个类**全站再没有任何地方用过**（add/remove 都已清干净）。
+   要恢复只读态别把这两条抄回来：先看 §8 的 `.input-number:disabled` 那套禁用样式，
+   只读与禁用在这个系统里是两件事（只读仍可聚焦复制），别混用 */
+/* 密码框显示/隐藏眼睛按钮 */
+.input-wrap {
+  position: relative;
+}
+/* 输入框转块级，避免内联元素底部基线空隙导致眼睛按钮垂直居中偏下 */
+.input-wrap input {
+  display: block;
+}
+/* 字段/输入框右端的纯图标按钮（显示/隐藏密码的眼睛、输出目录的文件夹）共用几何：
+   绝对定位于容器右端 right:8px、24×24、透明无边框、currentColor 取色；
+   中心与留位文字对齐（视觉位置不变，点按区比图标大）。 */
+.field-icon-btn {
+  position: absolute;
+  top: 50%;
+  right: var(--space-2);
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--icon-muted); /* 整族的静置色在这里定一次，各变体不再各写一份 */
+  cursor: pointer;
+  user-select: none;
+  -webkit-app-region: no-drag;
+  transition: color var(--transition-fast); /* 与其余图标控件同一时长，悬停变色不跳变（原缺，这两族是瞬间跳变的） */
+}
+/* 悬停 / 按下也整族一条：眼睛 / 清空 × / 文件夹三个按钮共用这个底座，各自的底色反馈
+   （清空 × 的浅灰圆底）留在各变体里，颜色不重复写 —— 取值见 tokens.css 的 --icon-* 四行 */
+.field-icon-btn:hover:not(:disabled) { color: var(--icon-hover); }
+.field-icon-btn:active:not(:disabled) { color: var(--icon-active); }
+/* 禁用态：整族一条，谁被禁用都吃它。
+   取 --icon-disabled（比静置**更浅**）并配禁止光标 —— 图标钮没有底色可加，
+   「不能点」全靠这一档更浅的灰 + 光标表达，不叠 opacity。
+   无需再补 :hover / :active 分支：上面两条悬停/按下本身就带 `:not(:disabled)` 守卫，
+   禁用元素根本命中不到它们（原先这里列了 :disabled:hover / :disabled:active 两条，
+   在守卫补上之后就再也赢不到任何东西了）。
+   反过来，`.btn--icon` 那族必须在禁用态**重写底色**：`.btn:disabled` 换的是底色/字色另一组
+   属性，压不住 `.btn--ghost:hover` 一类给悬停铺的 background */
+.field-icon-btn:disabled {
+  color: var(--icon-disabled);
+  cursor: not-allowed;
+}
+/* 输入框的悬停面**就是它自己的框**，不外扩到包装层。
+   曾试过「框 + 框内控件 = 一个悬停面」（按 .input-wrap 等包装层判悬停），
+   理由是内嵌的图标钮压在框里却不点亮框的描边；但用户两次反馈悬停范围过大，
+   且实测包装层与输入框同尺寸、几何上本就等价 —— 那点收益不值这个风险，已撤。 */
+/* 密码框眼睛按钮：静置色由 .field-icon-btn 给，这里不重复写（原来它用 opacity:.65
+   表达「静置淡」，与别处用色值表达是两套机制，已并入整族） */
+/* .input-toggle 现在**只是 JS 钩子**（renderer-widgets.js 用它选眼睛按钮、renderer-dom.js 按
+   data-target 取元素），四态色与几何全部由 .field-icon-btn 一族承担，这里不再写任何样式。
+   它自己原先的 `opacity:.65` 静置淡 + 悬停补色，已并入整族（见上）。 */
+
+/* ===== 输入框一键清空（学 Google） =====
+   平时只有细 ×（浅灰），鼠标悬停时外圈浮出浅灰圆底、× 变深。无内容时不显示。
+   按钮已带 .field-icon-btn（绝对定位几何/底色复位同源），这里只覆写形状与状态色 */
+.input-clear {
+  display: none;
+  border-radius: var(--radius-full);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+.input-clear.show {
+  display: inline-flex;
+}
+.input-clear svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+/* 只写它自己独有的「浅灰圆底」，字色由 .field-icon-btn 一族给，不重复。
+   按下不另给底色：顶档已是 15%（§8「档位起点看族别」） */
+.input-clear:hover {
+  background: rgba(var(--text-muted-rgb), 0.15);
+}
+
+/* ===== Output Row ===== */
+.output-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-md);
+  color: var(--text-secondary);
+}
+.output-label {
+  flex-shrink: 0;
+  line-height: var(--leading-normal);
+}
+/* 输出路径框按「只读展示」处理（同「已添加的岗位名」的只读区分法）：
+   值不能就地改，就不许长得像能输入的框 —— 底色加深为 --bg-subtle、去掉描边、
+   字色用 --text-muted、字号降一档 12px，一眼看出比上面的输入框弱、不可编辑。
+   高度固定 24px（8px 网格）。
+   文件夹按钮与眼睛按钮共用 .field-icon-btn（绝对定位不撑高框体、右距统一 8px、24×24），
+   框内文字右侧留 32px（同输入框右侧给图标留位的 32px）。 */
+.output-dir-field {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;             /* 8px 网格固定高 */
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-8) 0 var(--space-4); /* 右侧给文件夹按钮留位 32px */
+  background: var(--bg-subtle);
+  border: none;
+  border-radius: var(--radius-input);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  cursor: default;
+}
+.output-path {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: inherit;
+}
+/* 只写它自己的圆角；四态色由 .field-icon-btn 一族给。
+   这一处原先悬停**把灰色变成蓝色**（--color-accent），是全站唯一会变色相的图标控件，
+   已并入 --icon-* 阶梯，不再变蓝。
+   依旧不出浅蓝圆底：保持轻量，不抢框内路径文字 */
+.output-dir-btn {
+  border-radius: var(--radius-md);
+}
+.output-dir-btn svg {
+  display: block;
+}
+.output-row .btn {
+  flex: 0 0 auto;
+}
+
+
+/* ===== 简历文件区 ===== */
+.field-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.field-hint {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.resume-dropzone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  text-align: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px dashed var(--border-input);
+  border-radius: var(--radius-input);
+  background: var(--bg-input);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+.resume-dropzone:hover {
+  border-color: var(--color-accent);
+  background: var(--bg-accent-tint);
+}
+.resume-dropzone:active {
+  background: var(--bg-accent-tint-selected);
+}
+.resume-dropzone.is-dragover {
+  border-color: var(--color-accent);
+  background: var(--bg-accent-tint-selected);
+}
+.resume-dropzone-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.resume-dropzone-title {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition: color var(--transition-fast);
+}
+.resume-dropzone:hover .resume-dropzone-title,
+.resume-dropzone.is-dragover .resume-dropzone-title {
+  color: var(--color-accent-strong);
+}
+.resume-dropzone-hint {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.resume-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 160px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.resume-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+.resume-item--ready {
+  cursor: pointer;
+}
+.resume-item--ready:hover {
+  background: var(--bg-accent-tint);
+}
+.resume-item--ready:active {
+  background: var(--bg-accent-tint-selected);
+}
+.resume-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1;
+}
+.resume-item-name {
+  width: calc(100% + var(--space-2));
+  margin-left: calc(-1 * var(--space-1));
+  padding: 0 var(--space-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-family: inherit;
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: var(--leading-compact);
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+.resume-item-name:hover {
+  border-color: var(--border-input);
+  background: var(--bg-card);
+}
+.resume-item-name:focus {
+  border-color: var(--color-accent);
+  background: var(--bg-card);
+  box-shadow: var(--ring-input);
+}
+.resume-item-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-compact);
+}
+.resume-item-file {
+  color: var(--text-muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.resume-status--parsing { color: var(--color-accent-strong); }
+.resume-status--ready { color: var(--color-success-strong); }
+.resume-status--error { color: var(--color-error-strong); }
+.resume-item-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}

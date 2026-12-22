@@ -1,0 +1,859 @@
+/* ===== Modal Overlay ===== */
+.dialog-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: var(--color-scrim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--z-overlay);
+  animation: overlay-in var(--dur-dialog) var(--ease-out); /* 遮罩与弹窗同拍：见 .dialog-box */
+}
+.dialog-box {
+  background: var(--bg-card);
+  border-radius: var(--radius-xl); /* 弹窗面板档：radius-xl(12)，比卡片(8)大一档（§4/§8） */
+  padding: var(--space-6);
+  width: 504px;
+  max-width: 90vw;
+  box-shadow: var(--shadow-elevated);
+  animation: box-in var(--dur-dialog) var(--ease-out);
+}
+/* 弹窗关闭过渡：整体淡出，与下一个弹窗的淡入衔接成连续过渡。
+   退场刻意比入场快一档：遮罩淡入/弹窗入场是仪态(400)，关闭走 --dur-normal(250)——用户在
+   关闭时是想尽快进行下一步，不必陪半秒。时长由 closeDialog/swapDialogs 读 CSS 自动同步 */
+.dialog-overlay--closing {
+  animation: overlay-out var(--dur-normal) var(--ease-in-out) forwards;
+  pointer-events: none;
+}
+.dialog-overlay--closing .dialog-box {
+  animation: box-out var(--dur-normal) var(--ease-in-out) forwards;
+}
+/* 弹窗互切（目标岗位 ⇄ 添加/编辑岗位、历史记录 ⇄ 批次详情）——同屏交叉过渡，全程无空场：
+   旧卡退场(swap-out)只淡面板、遮罩留在原地撑住明暗；新卡以透明遮罩叠到旧弹窗之上(swap-over)，
+   两卡同时淡入/淡出交叉过渡。互切 = 界面内跳转：入场用快速档(250)与退场同拍，不重演遮罩淡入。
+   （历史上做成「先淡没旧卡、再淡入新卡」的两段式，中间只剩空黑遮罩，即用户看到的每次闪动） */
+.dialog-overlay--swap-over {
+  background: transparent;              /* 透明遮罩：露出下层旧弹窗的遮罩撑住明暗，不叠双层变暗 */
+  z-index: calc(var(--z-overlay) + 1);  /* 叠到旧弹窗之上，两卡才能同屏交叉 */
+  animation: none;                      /* 不重演遮罩淡入 */
+}
+.dialog-overlay--swap-over .dialog-box {
+  animation: box-in var(--dur-normal) var(--ease-out);
+}
+/* 过渡完成、旧弹窗收起后，新弹窗的静止态：不再浮层，恢复自有遮罩（与旧弹窗遮罩同色，交接帧无跳变）。
+   class 由 openDialog 读到 data-swap-over 时挂上，swapDialogs 在收尾帧换成 swap-in */
+.dialog-overlay--swap-in {
+  animation: none;
+}
+.dialog-overlay--swap-in .dialog-box {
+  animation-duration: var(--dur-normal);
+}
+/* 弹窗互切的旧卡退场：只淡面板、遮罩不动；淡完由 swapDialogs 收起旧弹窗并把遮罩交接给新弹窗 */
+.dialog-overlay--swap-out {
+  animation: none;
+  pointer-events: none; /* 退场期间不再响应点击，避免中途又触发一次互切 */
+}
+.dialog-overlay--swap-out .dialog-box {
+  animation: box-out var(--dur-normal) var(--ease-in-out) forwards;
+}
+.dialog-title {
+  font-size: var(--text-lg); /* 弹窗标题档：lg(16)，与模块标题同档 */
+  font-weight: 600;
+  line-height: var(--leading-tight); /* 16px 属标题档，行高 = 字号 ×1.2（§3，字号越大倍数越小），不跟正文的 ×1.5 */
+  margin-bottom: var(--space-4);
+}
+.dialog-field {
+  position: relative; /* 为自定义文本域拖拽手柄定位 */
+  margin-bottom: var(--space-4);
+}
+.dialog-field label {
+  display: block;
+  font-size: var(--text-md);
+  font-weight: 400; /* 同 .field-label：标签不加粗，靠次级色区分 */
+  color: var(--text-secondary);
+  margin-bottom: var(--space-2);
+}
+.dialog-field input,
+.dialog-field textarea,
+.job-picker-search-input {
+  width: 100%;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-input);
+  font-size: var(--text-md);
+  outline: none;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  transition: border-color var(--transition-fast);
+}
+/* 弹窗内的岗位搜索框右侧给 .input-clear 清空按钮留位（40px，同密码框留位） */
+.job-picker-search-input {
+  padding-right: 40px;
+}
+/* 悬停描边变 accent（§8 输入框四态之一）；禁用态与 .input-number:disabled 同款 */
+.dialog-field input:hover:not(:disabled),
+.dialog-field textarea:hover:not(:disabled),
+.job-picker-search-input:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+.dialog-field input:disabled,
+.dialog-field textarea:disabled,
+.job-picker-search-input:disabled {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+.dialog-field input:focus,
+.dialog-field textarea:focus,
+.job-picker-search-input:focus {
+  border-color: var(--color-accent);
+  box-shadow: var(--ring-input); /* 输入框浅聚焦环：与 config.css 的输入框 :focus 同源（tokens --ring-input） */
+}
+.dialog-field textarea {
+  font-family: inherit;
+  resize: none; /* 隐藏原生 resize 手柄，改用右下角自定义拖拽手柄（更大、更好看） */
+  line-height: var(--leading-normal);
+  display: block; /* 消除行内元素基线空隙：否则容器底部比文本域高约 4px，右下角拖拽手柄会掉到文本域下边、贴底不均 */
+  text-align: justify; /* 岗位描述是整段长文：两端对齐，左右边缘整齐（同「评分理由」那条） */
+}
+/* 岗位描述文本域滚动条底部缩进：让滚动条拖到底时不压住右下角手柄的墨迹。
+   取值锚在**手柄图标的墨迹**上，不锚手柄盒子的外框：图标 12px 居中于 24px 盒、盒底贴角，
+   墨迹占离角 6–18px 那一段，再加 3px 空隙 = 21px。
+   （别按盒高去重算这个数——盒子撑到 24 只是把可点区做大，墨迹位置一个像素没动。） */
+.dialog-field textarea::-webkit-scrollbar-track {
+  margin-bottom: 21px;
+}
+.textarea-resize-handle {
+  position: absolute;
+  /* 可点区 24×24（§9 最小点击区），但**视觉不动**：原来盒子 16×16、离角 4px，
+     图标居中后墨迹落在离角 6–18px 一段。现在盒子撑到 24×24 并改贴角（偏移 4-4=0），
+     图标 12px 在 24 里居中 → 墨迹仍是离角 6–18px，与改前逐像素重合。
+     代价：可点区多占了贴着角的那 4px 边条和 20–24px 那圈——前一圈原是文本域内距（本来就没内容），
+     后一圈会压到最后一行的右端，点那里会变成拖高度而不是落光标。评估后接受：
+     改前 16×16 就已盖住 16–20px 那段了，这里只是把同一类重叠加宽 4px，
+     而手柄是拖高低的唯一入口，够不着才是真问题 */
+  right: 0;
+  bottom: 0;
+  width: var(--space-6);
+  height: var(--space-6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 四态色取值见 tokens.css 的 --icon-* 四行（这是唯一跨文件的图标控件，
+     不在 .field-icon-btn 一族里，故自己引用那组 token）。
+     原先静置是「--text-muted + opacity:.75」——与别处用色值表达同一件事的第二套机制，已并掉 */
+  color: var(--icon-muted);
+  cursor: ns-resize; /* 只调高度，用上下箭头 */
+  z-index: 1;
+  transition: color var(--transition-fast);
+}
+.textarea-resize-handle:hover { color: var(--icon-hover); }
+.textarea-resize-handle:active { color: var(--icon-active); }
+.dialog-actions {
+  display: flex;
+  align-items: center; /* 与小字提示 / 按钮混排时按中线对齐，别让文字贴行顶 */
+  gap: var(--space-2);
+  justify-content: flex-end;
+  margin-top: var(--space-4);
+}
+
+/* 通用确认弹窗（替代原生 confirm/alert） */
+/* 确认框要压过所有普通弹窗（含自带 +1 的岗位弹窗与互切层），故用独立层级 --z-confirm；
+   规则见 docs/design-system.md §6「弹窗分层」 */
+#confirm-overlay {
+  z-index: var(--z-confirm);
+}
+.confirm-box {
+  width: 424px;
+}
+.confirm-message {
+  font-size: var(--text-md);
+  line-height: var(--leading-loose);
+  color: var(--text-secondary);
+  white-space: pre-line;
+  word-break: break-word;
+}
+
+/* ===== Toast 通知 ===== */
+.toast-container {
+  position: fixed;
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+.toast {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--text-md);
+  font-weight: 400; /* 提示条是阅读性正文，常规档 */
+  line-height: var(--leading-compact);
+  box-shadow: var(--shadow-elevated);
+  pointer-events: auto;
+  animation: toast-in var(--dur-normal) var(--ease-out);
+  max-width: 384px;
+  text-align: center;
+}
+.toast.toast-success {
+  background: var(--bg-success);
+  color: var(--color-success-strong);
+}
+.toast.toast-error {
+  background: var(--bg-error);
+  color: var(--color-error-strong);
+}
+.toast.toast-info {
+  background: var(--bg-info);
+  color: var(--color-info-strong);
+}
+.toast.toast-warning {
+  background: var(--bg-warning);
+  color: var(--color-warning-strong);
+}
+.toast.toast-leaving {
+  animation: toast-out var(--dur-normal) var(--ease-out) forwards;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.96);
+  }
+}
+
+/* ===== 动画关键帧（Phase 4） ===== */
+@keyframes state-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes box-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes overlay-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes box-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(10px) scale(0.98); }
+}
+@keyframes menu-in {
+  from { opacity: 0; transform: scaleY(0.96) translateY(-2px); }
+  to { opacity: 1; transform: scaleY(1) translateY(0); }
+}
+/* 下拉收起：与 menu-in 沿同一条路径镜像（同 transform-origin），消失即出现动作的倒放 */
+@keyframes menu-out {
+  from { opacity: 1; transform: scaleY(1) translateY(0); }
+  to { opacity: 0; transform: scaleY(0.96) translateY(-2px); }
+}
+@keyframes step-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+@keyframes step-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+/* 尊重系统「减少动态效果」设置：关闭全部动画与过渡 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ===== 输入框右键菜单 ===== */
+/* 页面内浮层，与下拉同一套观感：白底 + 最浅档描边 + 下拉专属浅阴影 + menu-in/menu-out 进出场。
+   挂在 body 上、position:fixed（不受祖先 transform 影响）；层级取 --z-context-menu，
+   要盖过设置/历史弹窗的遮罩，否则弹窗里的输入框右键菜单会被遮罩埋掉 */
+.context-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-context-menu);
+  min-width: 168px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-input);
+  box-shadow: var(--shadow-dropdown);
+  display: flex;
+  flex-direction: column;
+  gap: 2px; /* 选项胶囊间的白缝：与下拉一致，刻意收紧到 2px */
+  padding: var(--space-1);
+  transform-origin: top left; /* 展开方向（贴右/贴底时翻转）在 JS 里按需改 */
+  animation: menu-in var(--dur-fast) var(--ease-out);
+  -webkit-app-region: no-drag;
+  /* 菜单自己不吃文字选中：在正文里选中一段文字后点菜单项，这一下 mousedown 会落在文档上、
+     把刚选中的内容收掉，复制就落空了。设 none 后 Chromium 不把它当选区清除的目标
+     （菜单项是 button，本来就继承 base.css 的 none；这里补的是菜单的留白与缝隙） */
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* 收起退场：与入场同路径镜像（menu-out），forwards 停帧在透明态，播完由 JS 隐藏不会闪回 */
+.context-menu--closing {
+  animation: menu-out var(--dur-fast) var(--ease-out) forwards;
+  pointer-events: none; /* 退场期间不可再点，避免点到正淡出的项 */
+}
+.context-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6); /* 左字右键之间至少留这么宽，各行的快捷键才对齐成一列 */
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-md);
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: var(--radius-input);
+  color: var(--text-primary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.context-menu-item:hover:not(:disabled),
+.context-menu-item.is-active {
+  /* 悬停未选中 = 5% 淡底，只提示可点，字色不变；键盘上下键停住的那一项同观感。
+     禁用项的守卫写在悬停规则里（同 config.css 的约定），不另写 :disabled:hover 去盖 */
+  background: var(--bg-accent-tint);
+}
+.context-menu-item:active:not(:disabled) {
+  background: var(--bg-accent-tint-selected); /* 按下 = 选中档 10%（行级元素用底色，不整体缩放，§8） */
+}
+/* 禁用 = 灰字 + not-allowed，照常占位（原生右键菜单也这么做） */
+.context-menu-item:disabled {
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+.context-menu-key {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.context-menu-item:disabled .context-menu-key {
+  color: var(--color-disabled-text);
+}
+
+/* ===== 完成页结果可视化（v1.5.0）===== */
+/* 不加 margin-top：本块是 .card 的 flex 子项，与上下间距统一由卡片 gap(8px) 决定，
+   再叠 margin 会跟「结果 Excel 已发送至」上方/下方的间距不一致（历史 bug：上方 8、下方 16） */
+
+.results-title {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin: var(--space-2) 0 var(--space-4);
+}
+
+/* 统计条：4 个指标并排 */
+.results-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+  background: var(--bg-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.stat-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.stat-value {
+  font-size: var(--text-xl);
+  font-weight: 600; /* 700 与 600 在雅黑下渲染相同，统一归并到 600 */
+  /* 字色取次级（--text-secondary），不用主文字近黑：用户反馈这四个数字「有点深」。
+     这里只降字色一档、字号与字重都不动 —— 层级本就由字色阶梯承担（§0 原则 3 / §8），
+     而它们是一组「读数」，不是标题。白底 7.5:1，远超 §9 门槛，浅下去也读得清 */
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+}
+.stat-label {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  text-align: center;
+  line-height: var(--leading-tight);
+}
+
+/* 档位分布：5 段迷你条形 */
+.tier-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+.tier-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.tier-bar-label {
+  flex: 0 0 32px;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+.tier-bar-track {
+  flex: 1;
+  height: 8px;
+  background: var(--bg-subtle); /* 轨道底 = 次级底；原 --bg-hover 与它同值，已删除这个重复 token */
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+.tier-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  transition: width var(--transition-slow);
+}
+.tier-bar-count {
+  flex: 0 0 auto;
+  min-width: 80px;
+  text-align: right;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.tier-bar-fill--5 { background: var(--color-success); }
+.tier-bar-fill--4 { background: var(--color-accent); }
+.tier-bar-fill--3 { background: var(--color-warning); }
+.tier-bar-fill--2 { background: var(--color-orange); }
+.tier-bar-fill--1 { background: var(--color-disabled-text); }
+
+/* 候选人列表。上下都没有「候选人 / 共 N 人」头行（用户要求删掉，完成页与批次详情都没有），
+   列表直接接在档位分布下面 */
+.results-list {
+  /* 一页正好 10 名候选人：每个列表行固定 40px 高（见 .result-item-head；此为「行的高度」，
+     与 §3 排版意义的行高无关），10×40 + 9 条分隔线(1px) + 容器上下边框(2px) = 411px，
+     第 11 名起滚动。改每行高度时同步改这里，公式：行高×10 + 11px */
+  max-height: calc(40px * 10 + 11px);
+  overflow-y: auto;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+}
+.result-item {
+  border-bottom: 1px solid var(--border-card);
+}
+.result-item:last-child {
+  border-bottom: none;
+}
+.result-item-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  height: 40px; /* 每行高度固定，保证「一页正好 10 人」的可计算性（见 .results-list 注释） */
+  padding: var(--space-2) var(--space-4);
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: var(--text-md);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+/* 候选人整行可点：悬停 / 按下走 accent 洗涤三档（tokens 里写明三档为「分段按钮/下拉/列表共用」），
+   与岗位行、下拉选项同一套语言；行级元素按下用底色加深，不整体缩放（§8） */
+.result-item-head:hover {
+  background: var(--bg-accent-tint);
+}
+.result-item-head:active {
+  /* 按下 = 选中档（10%），与列表行/选项行/菜单项同一档，见 tokens.css 的 accent 洗涤三档 */
+  background: var(--bg-accent-tint-selected);
+}
+/* 候选人行的键盘焦点环**向内**画 —— 它是整行通栏按钮（width:100%），外扩的环会被
+   .results-list 的裁切线切掉左右两边：裁切线在内距盒，而本容器 padding:0、只有 1px 描边，
+   内距盒 ≈ 行的边框盒，环一画出去就没。
+   为什么不套 §4 那条「内距 + 等量负外边距」：那条是给**无描边**容器用的（.settings-body）。
+   本容器有 1px 描边，撑大边框盒会把列表自己的边框一起往外推 8px，肉眼可见。
+   为什么不改成给行内缩 3px：那样悬停底色就贴不到列表左右边缘了，也是肉眼可见。
+   向内画的环不碰裁切线，悬停底色照旧通栏，静置态一个像素不动 —— 只换这一处，别处仍向外画 */
+.results-list .result-item-head:focus-visible {
+  box-shadow: inset 0 0 0 var(--ring-width) var(--ring-color);
+}
+.result-item-name {
+  /* 不撑满整行：光标形状是按这个盒子的范围给的，盒子撑满整行就等于整行（除分数那几块）
+     都变 I 形。这里让它只占姓名本身的宽度 —— margin-right:auto 吃掉余量，后面的分数/星星/箭头
+     照旧贴右；姓名过长时仍按 flex-shrink 收缩、省略号截断。I 形光标于是只出现在名字那一小块上。
+     光标给 text 而不是继承行的 pointer：悬停底色 + 右侧箭头已经表明整行可点，
+     名字上给 I 形才是「这里能选字」的正确提示 */
+  flex: 0 1 auto;
+  margin-right: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400; /* 姓名不加粗：可点整行靠 hover 底色呈现 */
+  /* 姓名可拖拽选中复制（base.css 的 button{user-select:none} 会挡住，这里按类覆盖回来）。
+     拖选不会顺带展开/收起，靠 renderer-results.js 里的判定 */
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+.result-item-score {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.result-item-tier {
+  font-size: var(--text-sm);
+  letter-spacing: 1px;
+}
+.result-item-arrow {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+  transition: transform var(--transition-fast);
+}
+.result-item-head[aria-expanded="true"] .result-item-arrow {
+  transform: rotate(90deg);
+}
+.tier--5 { color: var(--color-success-strong); }
+.tier--4 { color: var(--color-accent-strong); }
+.tier--3 { color: var(--color-warning-strong); }
+.tier--2 { color: var(--color-orange-strong); }
+.tier--1 { color: var(--color-disabled-text); }
+
+.result-item-body {
+  padding: var(--space-1) var(--space-4) var(--space-4);
+}
+.result-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+/* 药丸胶囊：底色 + 同族 -strong 深字，四档语义各一条，靠语义而不是场景取名——
+   结果行的档位药丸与历史记录的状态药丸共用这四条（绿=达成、蓝=进行中 / 次高档、
+   黄=待定、红=不通过），新增用途挑一条用，别再按场景复制一条新类。
+   二星不单独给橙色：它的文案与一星同为「暂不推荐」，同一个词不配两种颜色；
+   且橙字 `#ea580c` 白底只有 3.56:1，做 12px 药丸字过不了 §9（档位星号那条是既有例外） */
+.meta-chip {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  border-radius: var(--radius-full);
+  padding: var(--space-1) var(--space-2);
+}
+.meta-chip--pass {
+  color: var(--color-success-strong);
+  background: var(--bg-success);
+}
+.meta-chip--warn {
+  color: var(--color-warning-strong);
+  background: var(--bg-warning);
+}
+.meta-chip--info {
+  color: var(--color-info-strong);
+  background: var(--bg-info);
+}
+.meta-chip--fail {
+  color: var(--color-error-strong);
+  background: var(--bg-error);
+}
+.result-item-comment {
+  font-size: var(--text-sm);
+  line-height: var(--leading-loose);
+  color: var(--text-secondary);
+  word-break: break-word;
+  text-align: justify; /* 评分理由是多行长段落：两端对齐，左右边缘整齐 */
+}
+
+/* 评语里的标签（冒号前的部分、独占一行的【系统核验】）加粗并换主色——整段挤在一起时靠它拉出层次。
+   <b> 由主进程 format-comment.mjs 的 commentToHtml 生成，与 Excel 富文本同一套规则，别在别处另写一份。
+   微软雅黑下 font-weight:500 无字形会被降成 400，要显粗必须 600。 */
+.result-item-comment b {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* 第 3 节逐项结论的三个词各上一档语义色（取各族深字，白底对比度均过 §9 的 4.5）：
+   达标 = success / 待核实 = warning / 不达标 = error。「待核实」是待人工确认、不是已确定的问题，
+   故走 warning 而不是 error；「不达标」「待核实」加粗，「达标」只上色（见 format-comment.mjs）。
+   颜色只是第三条通道——词本身就是文字信号，不违反状态双通道原则。 */
+.result-item-comment .cmt-pass {
+  color: var(--color-success-strong);
+}
+.result-item-comment .cmt-warn {
+  color: var(--color-warning-strong);
+}
+.result-item-comment .cmt-fail {
+  color: var(--color-error-strong);
+}
+
+/* ===== 历史记录弹窗（v1.5.0 起为左侧抽屉，v1.12.0 改居中弹窗） =====
+   与「设置」是同一套居中弹窗：出入场直接用 .dialog-overlay / .dialog-box 的淡入缩放，
+   不再有 drawer-in / drawer-out 那套左右滑入（抽屉专属的样式与关键帧已随改造删除）。
+   高度封顶 78vh，列表自己滚、标题与底部「清空」固定不动。 */
+/* 历史记录 / 候选人查询 / 批次详情三处同一档几何：560 宽、78vh 封顶、flex 列。
+   历史条目比设置字段宽，给摘要行多留一点横向空间；批次详情的高度另给（见下） */
+.history-box,
+.candidate-query-box,
+.batch-detail-box {
+  width: 560px;
+  max-height: 78vh;
+  display: flex;
+  flex-direction: column;
+}
+.history-list {
+  flex: 1;
+  min-height: 0; /* 很多条目时让列表自己收缩滚动，而不是把底部按钮区顶出弹窗 */
+  overflow-y: auto;
+  overscroll-behavior: contain; /* 列表滚到顶/底后不再把滚动传给背后的页面 */
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2); /* 滚到底时最后一张卡离底部按钮区留 8px 呼吸（该处已无分割线） */
+}
+/* 历史记录空态：颜色 / 字号 / 行高 / 内距 / 居中都在 .empty-state 底上（config.css），
+   这里只补「撑满列表剩余高度 + flex 居中」两条，别再重抄一遍样式 */
+.history-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.history-item {
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  background: var(--bg-card);
+  /* 2×2 网格：左列「时间 / 胶囊」，右列「人数 / 按钮」；行间距列间距都是 8。
+     用网格（而不是原来的两行 flex）是为了让右列两格**共用同一个列宽**——
+     右列宽度 = max(人数, 按钮组)，通常就是按钮组宽度，于是人数在该列内靠右
+     即自然与按钮组**右缘**齐（换成两行 flex 时，两行各自撑宽，人数只会按自己的宽度贴右，
+     与按钮组对不齐）。四格（时间 / 人数 / 胶囊 / 按钮）就是网格的**直接孩子**——
+     原先中间还夹着 head / foot 两层包装 div，靠 display:contents 把自己拆掉才不挡网格；
+     那两层已随 renderer-history.js 一并删除，此处不再需要 display:contents。 */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto; /* 左列弹性可收缩、右列按内容 */
+  align-items: baseline; /* 第一行：时间 14/600 与人数 12/400 字号不同，按基线对才不歪 */
+  gap: var(--space-2);
+}
+/* 这里原有 .history-item-head / .history-item-foot 的 display:contents（把两层包装 div 拆掉，
+   好让四个格子成为网格直接项）。包装层已在 renderer-history.js 里删掉，这条规则随之作废 */
+/* 时间：本行唯一的文字标签，但原来是 14/600 + --text-primary（近黑），
+   比同行的彩色胶囊和按钮都重，一眼先看到它（用户反馈「太突出」）。
+   降法选「减淡颜色、保字重」：层级在这个设计系统里由字色阶梯（primary/secondary/muted）承担，
+   与 .card-title 同一套做法（§8「模块标题用次级字色，与下方说明拉开一档但不过黑」），
+   而 600 留着，它仍是这一行的标签、不是附属说明。 */
+.history-item-time {
+  grid-area: 1 / 1;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.history-item-chips {
+  grid-area: 2 / 1;
+  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0; /* 允许胶囊区被按钮挤窄后自身换行，而不是把按钮顶出行外 */
+}
+.history-item-count {
+  grid-area: 1 / 2;
+  justify-self: end; /* 右列内靠右 → 右缘与按钮组（也就是「评分」）的右缘齐 */
+  margin-right: var(--space-1); /* 再往左让一档：与按钮右缘严格齐平时看着贴死，留 4px 呼吸 */
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+/* 间距取 --space-1(4)：这一排控件本身够少，4px 排得紧凑、不散（曾试过 8px，用户嫌松又调回） */
+.history-item-actions {
+  grid-area: 2 / 2;
+  align-self: center;
+  justify-self: end; /* 贴右列右缘 */
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  justify-content: flex-end; /* 按钮换行后每行同样贴右 */
+  min-width: 0;
+}
+/* 图标钮与相邻钮的「视觉间距」校正 —— 纯光学补偿，不是为了留白。
+   图标钮的可点区是 27 见方的方框，视觉边界却只有中间那枚图标；而实心钮 / 描边钮 /
+   文字钮的**盒子边缘就是它的视觉边缘**。两枚图标在 27 框里横向各剩多少空白，实测：
+     删除     18px svg × 墨迹宽 16/24 = 12.0 宽 → 左右各空 7.5
+     打开目录 20px svg × 墨迹宽 20/24 = 16.7 宽 → 左右各空 5.2
+   （**横向空档不能用墨迹「高」代**：垃圾桶墨迹 16/24 宽、18/24 高，宽高并不相等）
+   于是同为 4px 框距，落到视觉上：
+     「图标 → 实心钮」（打开目录 → 评分）只剩 4 + 5.2 ≈ 9.2px → 偏挤（用户反馈：文件夹离「评分」太近）
+     「图标 → 图标」（删除 | 打开目录）  却有 7.5 + 4 + 5.2 ≈ 16.7px → 偏松（用户反馈：图标钮之间再缩一档）
+   两条各补 / 收一档（--space-1），补完是 13.2 / 12.7，与「继续提取(文字) → 删除(图标)」那条
+   天然的 4 + 7.5 = 11.5px 一起，三种交界都落在 12±0.7px 内。
+   :not(.btn--icon) 不能省 —— 图标钮自己也带 .btn 类，不排除的话两个图标钮之间也会被撑开 */
+.history-item-actions .btn--icon + .btn:not(.btn--icon) {
+  margin-left: var(--space-1);
+}
+/* 两个图标钮：框距收到 0（4 - 4），墨迹之间正好留出与上面那条相等的空隙 */
+.history-item-actions .btn--icon + .btn--icon {
+  margin-left: calc(-1 * var(--space-1));
+}
+/* 「清空……」按钮左边那句占用提示（历史记录 / 候选人查询两处共用）：
+   常驻的次要信息，字号与字色各降一档；数字用等宽，删掉几批后位数变化不左右跳。
+   两处底栏都是 flex-end + 垂直居中 + --space-2 间距，这里只把与按钮的间距加到 12px */
+.data-usage {
+  margin-right: var(--space-1); /* 8 + 4：小字贴着字钮，8 看着挤 */
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* 底部「清空历史记录」区：不再有上分割线（用户要求删掉）。
+   与列表的分隔改由留白承担——列表自带 8px 底部内距，这里补 16px，
+   滚到底（或列表被裁断）时，最后一张卡与按钮之间都有 24px 空白，比原来那条线更透气 */
+.history-footer {
+  padding-top: var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* 有评分结果的批次：整张卡可点开「批次详情」（v1.20.0）。
+   可点性只靠悬停底色 + 指针形状表达，不给卡片加边框色/阴影（§8 行级悬停只换底色）；
+   键盘焦点环向内画——列表容器 overflow-y:auto，外扩的环会被裁掉左右两边 */
+.history-item--openable {
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+.history-item--openable:hover {
+  /* 与候选人行、岗位行、下拉选项同一套 accent 洗涤（不用 --bg-subtle：
+     卡内的来源胶囊 .meta-chip 本身就是 --bg-subtle，灰底一起会把胶囊吃掉） */
+  background: var(--bg-accent-tint);
+}
+.history-item--openable:active {
+  background: var(--bg-accent-tint-selected); /* 按下 = 选中档，与列表行/菜单项同一档 */
+}
+/* 选择器带上 .history-list 才压得住 base.css 的 [tabindex]:not([tabindex="-1"]):focus-visible
+   ——那条是 (0,3,0)，只写 .history-item--openable:focus-visible 的 (0,2,0) 会输，外扩的环
+   随即把列表左右两边画到裁切线外（表现为键盘焦点环缺边） */
+.history-list .history-item--openable:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 var(--ring-width) var(--ring-color);
+}
+
+/* ===== 候选人查询弹窗（v1.20.0）=====
+   跨批次的 AI 评价索引。列表直接复用完成页的 .results-list / .result-item，
+   只是把行数上限交给弹窗高度（flex:1 撑满、自己滚），日期作为姓名后的标记。 */
+/* 宽度 / flex 列都在上面那条三框共用规则里，这里只给高度：批次详情要看一屏的统计 + 档位
+   + 候选人列表，特意比候选人查询/历史记录(78vh)高一档（用户要求「上下再长一点」） */
+.batch-detail-box {
+  max-height: 88vh;
+}
+/* 两个弹窗的「列表撑满剩余高度、自己滚」是同一件事，合成一条：
+   外框 flex 列、列表 flex:1 且取消 .results-list 原本的 411px 上限 */
+.candidate-query-results,
+.batch-detail-body {
+  flex: 1;
+  min-height: 0; /* 结果多时列表自己收缩滚动，而不是把底部按钮顶出弹窗 */
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--space-2); /* 列表底部留 8px，再叠弹窗自身 24px 内距（批次详情没有底栏按钮） */
+}
+.candidate-query-results .results-list,
+.batch-detail-body .results-list {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+/* 同一个人可能有多条评价：姓名后跟一枚日期标记（YYYY-MM-DD），用来区分是哪一批的评分。
+   姓名的 margin-right:auto 上移到这层包装上，日期紧贴姓名、整组仍靠左 */
+.result-item-name-wrap {
+  flex: 0 1 auto;
+  margin-right: auto;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.result-item-name-wrap .result-item-name {
+  flex: 0 1 auto;
+  margin-right: 0;
+}
+.result-item-date {
+  flex: none;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== 历史批次详情弹窗（v1.20.0）=====
+   内容与完成页「评分结果」同一套渲染函数，只是装进弹窗：
+   统计条与档位分布固定，候选人列表撑满剩余高度、自己滚 */
+.batch-detail-sub {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  margin-top: calc(-1 * var(--space-2)); /* 标题的下边距收紧一档：副标题与标题是一组 */
+  margin-bottom: var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+/* .batch-detail-body / .batch-detail-body .results-list 的撑满规则与 .candidate-query-results
+   合成在上面那条共用规则里了，这里只剩中间那层结果区自己的声明 */
+.batch-detail-body .results-candidates {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ===== 简历文本预览弹窗 ===== */
+.resume-preview-box {
+  width: 560px;
+  max-width: calc(100vw - 48px);
+  max-height: 78vh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.resume-preview-sub {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  line-height: var(--leading-compact);
+  word-break: break-word;
+}
+.resume-preview-text {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4);
+  background: var(--bg-subtle);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}

@@ -1,0 +1,186 @@
+:root {
+  /* 字体：默认微软雅黑（Windows 自带）。雅黑只有常规/粗两档字形，
+     据此定下字重只取 400/600 两档（500 无字形会渲染成 400，600 即粗体）。 */
+  --font-sans: 'Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+
+  /* 字号档位：正文/控件 14，模块标题 16，页面主标题 18——从「整体放大」回调一档
+     （辅助小字一律守 12px，不参与缩放）。
+     Google 风格：尽量 4 的倍数，退而求其次 2 的倍数，避免奇数如 11/13） */
+  --text-xs: 12px; --text-sm: 12px; --text-md: 14px;
+  --text-lg: 16px; --text-xl: 18px; --text-2xl: 20px;
+  /* 行高 = 字号 × 这里的倍数。四档倍数随字号**反着走**——字号越大倍数越小（§3）：字大时字形本身
+     就高、笔画密，再给足行间余量整块会散；字小了反倒要余量把行分开。所以标题 ×1.2、正文 ×1.5。
+     全站只有这四档，源码里不再出现行高字面量
+     （曾经散着 1.2/1.4/1.5/1.6/1.8 五种写法、token 反倒只有 5 处在用，等于这套规矩没在跑）：
+       tight    单行展示  —— 标题、大数字、编号徽标、统计标签（竖直方向不该有正文那样的余量）
+       compact  紧凑单行  —— 按钮、列表行、下拉项、提示条、状态行
+       normal   正文      —— 段落、输入框、框内短提示
+       loose    长段落    —— 评语、结果摘要、确认文案（换行多，要行间可辨）
+     注意 compact 不只是「看起来松紧」的问题：**按钮高度由它推导**——
+     .btn--sm 高 27 = 字号 12×1.4 + 上下内距 4×2 + 描边 1×2。改这一行等于改全站按钮高度，
+     连带 §8 里那串由按钮尺寸推出来的几何（图标钮 27 见方、历史行图标间距）全部要重算。
+     反过来，单行控件**漏写行高**也是错：<button> 的浏览器默认样式用 font 简写把行高重置成
+     normal（雅黑下约 1.3，换字体就变），漏写的那一处高度就脱离了 token。这一点由
+     base.css 的 button 重置统一兜住（元素选择器一次管住所有按钮），不必逐个类写。 */
+  --leading-tight: 1.2; --leading-compact: 1.4; --leading-normal: 1.5; --leading-loose: 1.8;
+
+  /* 间距（8 网格：4 半拍 / 8 / 16 / 24 / 32；12/20 旧档已收敛移除，勿再加回） */
+  --space-1: 4px; --space-2: 8px; --space-4: 16px; --space-6: 24px; --space-8: 32px;
+
+  /* 语义色：四族锚点是本项目自定的色板（蓝 #3186FF / 绿 #00AF57 / 黄 #FFBE00 / 红 #FC413D）。
+     锚点色只做**非文字**的填充——进度条、档位条、状态点、描边、图标、淡底源；
+     每族再各推一档：*-strong 给浅底/白底上的**字**（§9 的 4.5 门槛），*-fill 给**配白字的实心面**
+     （按钮、步号徽标、结果圆底）。锚点色本身压不住白字：蓝 3.51 / 绿 2.89 / 红 3.52 */
+  --bg-page: #ffffff;             /* 页面底色：改纯白（原 #f8fafc）。注意卡片 --bg-card 也是白，
+                                     两者同色后卡片只靠 --shadow-sm 分层，底色不再帮忙衬轮廓——
+                                     嫌卡片发平就调阴影（或给 .card 补一条描边），别指望底色差 */
+  --bg-card: #ffffff;
+  --bg-input: #f8fafc;
+  --bg-subtle: #f1f5f9;           /* 次级底（下陷面）：只读框、进度条轨道底、分段钮的槽底 */
+  /* 最浅中性底（= 原 --bg-page 的值）：**只给内嵌徽标**——步骤编号 .step-number、步骤徽标
+     .step-indicator，全站仅此两处。页面改纯白后，「挂在白卡/白页上的极轻底色」不能再取 --bg-page
+     （否则等于没底色），单独留这一档。
+     它**不承担悬停职责**：和白底只差一点点，拿来当悬停等于没反应；白面上的悬停底一律取
+     --bg-subtle（§8 悬停总则）。要一眼看得见的轮廓（槽底一类）也走 --bg-subtle。 */
+  --bg-neutral-tint: #f8fafc;
+  /* 文本选中高亮：全站 ::selection 的唯一底色（base.css 里那条规则）。
+     不参与灰阶/语义色阶的阶梯——它是人挑的一档浅水青，只做「选中」这一件事；
+     字色不跟着改（沿用各处的文字色，深字压在这档浅底上对比足够），所以只此一档、不分悬停。 */
+  --bg-selection: #ddf5f5;
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #5f6e84;          /* 三代：原 #94a3b8（白底 2.9:1）→ #64748b（白底 4.7:1，达标）→ 现值。
+                                     最后一次加深，是因为它在 3 处坐在 --bg-subtle 上（完成页统计标签、
+                                     只读岗位名、只读输出路径框），浅灰底上只有 4.34:1，够不着 §9 的 4.5 ——
+                                     而 4.7 那个数当初是**按白底**校准的。现在白底 5.19、浅灰底 4.73，两种底都过线。
+                                     只深 5%，肉眼几乎无感；没直接跳到次级灰 #475569（浅灰底 6.92），那一眼就看得出 */
+  /* 文字色的 rgb 三元组：文字要叠透明度时用（滚动条滑块、清空钮圆底）。只有 muted 一档在用；
+     primary 那条全站零引用，已删（§10：加新 token 前先查旧的有没有人用）。
+     必须与上面的 --text-muted 同值，别只改一处 */
+  --text-muted-rgb: 95, 110, 132;
+  --color-shadow-rgb: 60, 64, 67;   /* 阴影专用灰 #3C4043（谷歌灰）：比纯黑暖而低对比，叠 alpha 做阴影不脏 */
+  --text-on-accent: #ffffff;
+  --color-disabled-bg: #e2e8f0;
+  --color-disabled-text: #94a3b8;
+  /* 图标控件的四态色阶梯（§8「图标控件的状态色」）：凡是「一枚图标自己就是个控件」的地方
+     ——数字增减、提示 ℹ️、密码眼睛、清除 ×、输出目录文件夹、页头 ⋮、历史记录行的无框图标钮——
+     四态都取下面这一组，**只加深、不变色相**。四行是唯一取值点，改阶梯只动这里（同 --bg-accent-tint 三档的手法）。
+     方向：静置 → 悬停 → 按下 越走越深；**禁用往反方向退（比静置更浅）**——
+     禁用是「退到后面去」，若借用更深的灰会比静置还醒目，就得再压一层 opacity 去补救，那是把补丁当设计。
+     这一组与 --text-* 同值是有意的：图标不需要跟着正文的字色走，各自能被单独调整。 */
+  --icon-muted: #aab6c6;          /* 静置 */
+  --icon-hover: #475569;          /* 悬停（与 --text-secondary 同值） */
+  --icon-active: #0f172a;         /* 按下（与 --text-primary 同值） */
+  --icon-disabled: #cbd5e1;       /* 禁用：比静置**更浅**，不用 opacity 调淡 */
+  --color-accent: #3186ff;        /* 蓝锚点：进度条 / 档位条 / 描边 / 图标 / 5–15% 淡底源。
+                                     **不做文字、不做配白字的底**（白字 3.51，见 §1） */
+  /* —— 状态层梯子：浅底（白 / 淡底）叠同族色，档位是 5% 的整数倍，
+        accent 三档即 --bg-accent-tint*（5 / 10 / 15）；深底（配白字的实心面）
+        反向变浅，取下面手挑的 -fill-hover。
+        各族从第几档起、为什么只能浅一小步、为什么不用 color-mix，见 design-system §8 / §1。 */
+  --color-accent-fill: #1a6ae0;   /* 实心面（配白字）：.btn--primary / .btn--cta / 运行中的步号徽标。
+                                     白字 5.02:1（锚点自己 3.51，压不住白字） */
+  --color-accent-fill-hover: #2570e6; /* 实心面悬停：同色相变浅一档，白字 4.63——最浅就到这儿，再浅掉出 §9 */
+  --color-accent-hover: #0b5bd3;  /* 深一档：**白底上的字 / 描边悬停用**（浅底加深），现存的用户是
+                                     .custom-select-trigger:active */
+  /* accent 的「strong」档：坐在自家浅底（选中态 5/10/15% 淡蓝）上的字。
+     锚点色在白底上只有 3.51，垫一层洗涤后掉到 3.14，远够不着 4.5；这一档白底 6.08、
+     5% 底 5.76 / 10% 底 5.44 / 15% 底 5.14，三档淡底全过线。
+     值与 --color-accent-hover 相同是有意的：两者角色不同（悬停态的字 / 浅底上的字），各自可单独调，
+     不合并成一行——合并了将来调其中一处就会连带改动另一处。信息族的 --color-info-strong 则直接引用本行 */
+  --color-accent-strong: #0b5bd3;
+  --color-accent-rgb: 49, 134, 255;
+  /* accent 浅底三档：来源分段按钮定下的配色，全应用的分段按钮/下拉/列表/菜单项共用
+     （悬停未选中 = 5% 淡底 · 选中 = 按下 = 10% 浅蓝底 · 悬停**已选中**的项 = 15% 加深）。
+     三档是等差数列、档间恒差 5，加一档减一档都落在同一条梯子上。
+     **按下取的是选中档 10%，不是第三档 15%**：按下即预览「松手后会变成的样子」，
+     而 5% → 15% 是跨两级，按下去跳得太狠（用户反馈偏深）。第三档 15% 只留给
+     「悬停一个已经选中的项」——它本来就在高亮态上，再深一档才成立，别顺手拿去当按下色。
+     选中档 10% 是设计系统 §8 写死的那一档，不要单独改。这里三行是唯一取值点 */
+  --bg-accent-tint: rgba(var(--color-accent-rgb), 0.05);
+  --bg-accent-tint-selected: rgba(var(--color-accent-rgb), 0.10);
+  --bg-accent-tint-active: rgba(var(--color-accent-rgb), 0.15);
+  --color-success: #00af57;       /* 绿锚点 */
+  --color-success-rgb: 0, 175, 87;
+  --color-success-strong: #007a3d; /* 浅底 / 白底上的字：白底 5.45、自家浅绿底 4.88 */
+  --color-success-fill: #008640;   /* 配白字的实心面：完成的步号徽标、结果页对勾圆底。白字 4.68:1 */
+  --bg-success: #e3f7ed;
+  --color-warning: #ffbe00;       /* 黄锚点 */
+  --color-warning-rgb: 255, 190, 0;
+  /* 黄族的字只有这一档：白底 5.27、自家浅黄底 4.95、悬停的 15% 黄底 4.84。黄锚点自己连白底
+     都只有 1.66，只做条 / 点 / 淡底源——**不做文字，也不做 1px 描边**（描边也取这一档，否则描边看不见）。
+     深字取深橙、不取深黄：真正发黄的深字要暗到发橄榄（#7a6600 是 H50）才够亮，发棕发灰。
+     色相取 H32（贴亮橙 #d97706 的 H32 / S94），只把明度压到 33%——该色相下过 4.5 的最亮一档。
+     亮橙直接用都不行：#d97706 白底 3.19、#ea580c（二星色）3.56，浅黄底还要再低一档 */
+  --color-warning-strong: #a35905;
+  --bg-warning: #fff8e0;
+  --color-error: #fc413d;         /* 红锚点：条 / 点 / 描边 / 淡底源。**不做文字、不做配白字的底**（白字 3.52） */
+  --color-error-rgb: 252, 65, 61;
+  --color-error-strong: #c0261f;  /* 浅底 / 白底上的字：白底 5.94、自家浅红底 5.11 */
+  --color-error-fill: #d92b26;    /* 配白字的实心面：.btn--danger、失败圆底。白字 4.86:1（锚点 3.52） */
+  --color-error-fill-hover: #dc3530; /* 实心面悬停：同色相变浅一档，白字 4.57（与蓝族同一个步长，同样顶着 §9） */
+  --bg-error: #ffe9e8;
+  /* 信息态与 accent 同一支蓝（本项目色板只有一种蓝）：三档直接引用 accent 的取值，
+     不复制十六进制——复制的话调一处色会发现另一处没动。淡底仍自成一行，将来要单独调它也够 */
+  --color-info: var(--color-accent);
+  --color-info-rgb: var(--color-accent-rgb);
+  --color-info-strong: var(--color-accent-strong);
+  --bg-info: #e9f2ff;
+  /* 档位橙：二星专属，独立于「警示」用的 warning 黄 */
+  --color-orange: #f97316;
+  --color-orange-strong: #ea580c;
+  --border-card: #e2e8f0;
+  --border-input: #cbd5e1;
+  --color-scrim: rgba(15,23,42,.4);
+
+  /* 圆角 / 阴影+焦点环 */
+  --radius-sm: 4px; --radius-md: 8px; --radius-lg: 8px; --radius-xl: 12px; --radius-full: 999px;
+  --radius-card: var(--radius-lg);   /* 兼容别名 */
+  --radius-btn: var(--radius-md);    /* 兼容别名 */
+  --radius-input: var(--radius-md);  /* 兼容别名 */
+  /* 阴影一律用「阴影灰」#3C4043（谷歌灰，--color-shadow-rgb 叠 alpha）：比纯黑暖而低对比，纸感、不脏。
+     卡片 .card 无描边，靠阴影衬出层次 → --shadow-sm 四层：
+       底部两层（向下 1px 接触线 + 向下 2px 漫射）= 卡片「浮起」的方向感，光从上方来，底边必然更实；
+       后两层（四向对称 0 0 Npx，无偏移）= 上/左/右 那三边自己的影。
+     为什么要对称层：只靠底部两层的模糊外溢，上/左/右 只有一点点余晕、厚薄也不一致，
+     卡片看着像「只有下边有影」。加对称层后 上=左=右 浓淡完全相同，底部因叠了前两层而略实一档。
+     刻意保持淡（alpha .09/.05/.05/.03）：白卡在浅底上靠淡影衬出即可，宁浅勿深（用户多次反馈偏深，
+     对称那两层又按反馈各降一档——.07→.05、.05→.03，上/左/右 比底部再轻一点） */
+  --shadow-sm:
+    0 1px 2px rgba(var(--color-shadow-rgb), .09),  /* 1 底部接触线：紧贴底边勾出卡片轮廓 */
+    0 2px 6px rgba(var(--color-shadow-rgb), .05),  /* 2 底部近距漫射：给卡片向下的浮起厚度 */
+    0 0 3px rgba(var(--color-shadow-rgb), .05),    /* 3 四向对称·接触：上/左/右 同档，勾出这三边轮廓 */
+    0 0 9px rgba(var(--color-shadow-rgb), .03);    /* 4 四向对称·柔晕：上/左/右 的漫射，比底部轻一档 */
+  --shadow-card: var(--shadow-sm);
+  /* 浮起层（弹窗/浮层/Toast）：偏移与晕影比卡片大一档，层越高影越开 */
+  --shadow-md:
+    0 2px 4px rgba(var(--color-shadow-rgb), .16),
+    0 6px 14px rgba(var(--color-shadow-rgb), .12),
+    0 -2px 8px rgba(var(--color-shadow-rgb), .05);
+  --shadow-elevated: var(--shadow-md); /* 兼容别名 */
+  /* 下拉面板（左上角菜单 / 等级下拉）专用：比 --shadow-md 明显淡一档。
+     两者都是「白底 + 1px 描边」的小面板，弹窗那套 0.16/0.12 的晕影压在白面板边缘会发灰发脏
+     （用户反馈下拉阴影太深）。这里只留 1 层接触线 + 1 层近距漫射，够托起面板即可 */
+  --shadow-dropdown:
+    0 1px 2px rgba(var(--color-shadow-rgb), .07),
+    0 4px 10px rgba(var(--color-shadow-rgb), .06);
+  --ring-color: rgba(var(--color-accent-rgb), .35); /* 键盘聚焦环：accent 叠透明，值改这一行 */
+  --ring-width: 3px;
+  /* 输入框浅聚焦环（:focus 用）：accent 边框 + 3px 浅环，比键盘环淡一档。
+     三处输入框 :focus（config/overlays）同取此 token，改环宽/透明度只动这一行 */
+  --ring-input: 0 0 0 3px rgba(var(--color-accent-rgb), .1);
+
+  /* 时长与缓动 / z-index */
+  --dur-fast: .15s; --dur-normal: .25s; --dur-dialog: .4s; --dur-slow: .4s;
+  --ease-out: cubic-bezier(.22,1,.36,1);
+  --ease-in-out: cubic-bezier(.4,0,.2,1);
+  --transition-fast: var(--dur-fast) var(--ease-in-out);
+  --transition-normal: var(--dur-normal) var(--ease-in-out);
+  --transition-slow: var(--dur-slow) var(--ease-out);
+  /* --z-context-menu 要高于 --z-overlay：输入框右键菜单挂在 body 上，而设置/历史弹窗的遮罩是
+     --z-overlay，取 --z-dropdown 会让菜单被弹窗遮罩盖住（弹窗里的输入框也用它）。toast 仍在最上。
+     --z-confirm 又高于 --z-overlay：确认框会叠在自带 +1 的弹窗上，且必须低于 context-menu / toast */
+  --z-tooltip: 100; --z-dropdown: 300; --z-overlay: 1000; --z-confirm: 1100; --z-context-menu: 2000; --z-toast: 9999;
+}
+
