@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { termLog, sleep, UNPACKED_ROOT } from './util.mjs';
 import { apiConfig, cancelled } from './state.mjs';
-import { JD_DIR } from './config.mjs';
+import { jdFilePath } from './config.mjs';
 import { formatComment, missingSectionLabels, SECTION_LABELS } from '../scripts/format-comment.mjs';
 import { JD_SCREENING_HEADING, NO_RESUME_COMMENT, scoreFailedComment, isNonAiComment } from './score-comment.mjs';
 
@@ -216,13 +216,9 @@ export function createPromptBuilder(positionName) {
   let jdContent = '';
   let jdDimensions = '';
   let jdScreeningCriteria = '';
-  const safeName = String(positionName || '').replace(/[\\/:*?"<>|]/g, (c) => ({
-    '\\': '＼', '/': '／', ':': '：', '*': '＊',
-    '?': '？', '"': '＂', '<': '＜', '>': '＞', '|': '｜'
-  })[c]);
-  const jdFilePath = resolve(JD_DIR, safeName + '.txt');
+  const jdPath = jdFilePath(positionName);
   try {
-    const raw = readFileSync(jdFilePath, 'utf-8').trim();
+    const raw = readFileSync(jdPath, 'utf-8').trim();
     if (raw) jdContent = raw;
     // 按 section 解析：优先取「核心评估维度及权重」和「任职资格关键筛选项」两个部分
     const dimMatch = raw.match(/核心评估维度及?权重[\s\S]*?(?=(任职资格关键筛选项|$))/);

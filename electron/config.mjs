@@ -43,7 +43,7 @@ export function saveApiConfig(config) {
 }
 
 // —— 岗位存储（jd-descriptions/*.txt，文件名即岗位名，全角符号避开 Windows 非法字符） ——
-// 评分侧（scoring.mjs 的 createPromptBuilder）保有一份相同映射，两边各自独立、行为一致
+// 读写与评分侧（scoring.mjs）都经 jdFilePath 拼路径，映射只此一份
 function safeJdName(jobName) {
   return jobName.replace(/[\\/:*?"<>|]/g, (c) => ({
     '\\': '＼', '/': '／', ':': '：', '*': '＊',

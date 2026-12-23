@@ -320,7 +320,7 @@ function parseEduLine(line, TIME_RANGE_RE, SCHOOL_RE) {
   if (!t || t.length < 5 || t.length > 200) return null;
 
   // 行内须含学历关键词；或（学校名 + 4位年份区间）。
-  // OCR 教育条目常见 '学校 | 专业 YYYY - YYYY'，行内未必带学历词（学历在卡片/正文其他位置）。
+  // OCR 教育条目常见 '学校 | 专业 YYYY - YYYY'，行内未必带学历词（学历在正文其他位置）。
   const hasDegree = DEGREE_EXTRACT_KEYS.some(d => t.includes(d));
   if (!hasDegree) {
     if (!t.match(SCHOOL_RE)) return null;

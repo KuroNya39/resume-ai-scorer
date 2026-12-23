@@ -19,15 +19,13 @@
 ManifestDPIAware true
 ManifestDPIAwareness PerMonitorV2
 
-; 安装目录的文件夹名用仓库名。electron-builder 的 instFilesPre 会在用户选的路径末尾补一层
-; ${APP_FILENAME}（它默认取 package.json 的 name：产品名含中文，getWindowsInstallationDirName
-; 只在纯 ASCII 产品名时才用产品名，这里显式指定为 resume-ai-scorer，
+; 安装目录的文件夹名用仓库名（package.json 的 name）。electron-builder 的 instFilesPre 会在用户选的
+; 路径末尾补一层 ${APP_FILENAME}；默认值会随产品名 / 打包器版本变化，这里显式钉成 APP_PACKAGE_NAME，
 ; 选 C:\Program Files (x86)\ 就装到 C:\Program Files (x86)\resume-ai-scorer。
-; 默认安装目录与这里都从 APP_FOLDER 派生，改名字只改这一行。
+; 默认安装目录也从它派生，改名字只改 package.json。
 ; 只影响目录名：界面显示、快捷方式名、卸载项仍用 PRODUCT_NAME / SHORTCUT_NAME，不受影响。
-!define APP_FOLDER "resume-ai-scorer"
 !undef APP_FILENAME
-!define APP_FILENAME "${APP_FOLDER}"
+!define APP_FILENAME "${APP_PACKAGE_NAME}"
 
 ; 默认装在非系统盘：D:\resume-ai-scorer（装完默认输出目录就在它下面的 output）。
 ; electron-builder 的 per-user 安装默认放到 %LOCALAPPDATA%\Programs\...，
@@ -40,7 +38,7 @@ ManifestDPIAwareness PerMonitorV2
 ; 所以只写一次，不必分 32 / 64 视图各写一遍。
 ; D 盘不存在或建不了目录（比如没这个盘）就不写，回落到默认位置。
 ; customInit 只在安装包那一次编译里有插入点（uninstaller 侧没有），构建时不会动到本机。
-!define DEFAULT_INSTALL_DIR "D:\${APP_FOLDER}"
+!define DEFAULT_INSTALL_DIR "D:\${APP_PACKAGE_NAME}"
 
 ; 目录页之后补一个「确认安装位置」页：
 ; ① 目录页上永远只显示用户选的那个文件夹——补子文件夹是模板在「安装文件」页之前
@@ -201,7 +199,7 @@ FunctionEnd
 
 ; 删用户数据：在卸载区开头执行（勾了复选框才有内容）。
 ; 路径与 electron-builder 模板删 AppData 的那段同口径：主进程按 package.json 的 name 建 userData
-; （%AppData%\resume-ai-scorer），APP_FILENAME 已被上面改过，模板那套路径在这里不适用，故只删这一处。
+; （%AppData%\resume-ai-scorer），即 APP_PACKAGE_NAME，与上面安装目录同一个真源。
 ; 选了「所有用户」时 $APPDATA 指向 ProgramData，要先切回当前用户上下文才删得到。
 !macro customUnInstall
   ${If} $DeleteUserData == 1
