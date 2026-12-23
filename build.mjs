@@ -7,7 +7,7 @@
  * 4. 重建 NSIS 安装包（含已修好的 exe）
  */
 import { execSync, spawnSync } from 'node:child_process';
-import { existsSync, statSync, rmSync, readdirSync, readFileSync, writeFileSync, renameSync, copyFileSync } from 'node:fs';
+import { existsSync, statSync, rmSync, unlinkSync, readdirSync, readFileSync, writeFileSync, renameSync, copyFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -296,10 +296,11 @@ async function main() {
   const blockMap = setupPath + '.blockmap';
   const uninstaller = setupPath.replace(/\.exe$/, '.__uninstaller.exe');
   const nsis7z = resolve(ROOT, OUT, `resume-ai-scorer-${VERSION}-x64.nsis.7z`);
-  if (existsSync(setupPath)) rmSync(setupPath);
-  if (existsSync(blockMap)) rmSync(blockMap);
-  if (existsSync(uninstaller)) rmSync(uninstaller);
-  if (existsSync(nsis7z)) rmSync(nsis7z);
+  // 单文件删除用 unlinkSync：Node 24 在 Windows 上用 rmSync 删中文文件名会静默崩溃（退出码 127）
+  if (existsSync(setupPath)) unlinkSync(setupPath);
+  if (existsSync(blockMap)) unlinkSync(blockMap);
+  if (existsSync(uninstaller)) unlinkSync(uninstaller);
+  if (existsSync(nsis7z)) unlinkSync(nsis7z);
   run(`npx electron-builder --win --prepackaged "${resolve(ROOT, OUT, 'win-unpacked')}"`);
 
   // 5. 输出到 release 目录
@@ -404,7 +405,7 @@ async function main() {
     uploadAsset(releaseId, asciiSetup, `Resume.AI.Scorer.Setup.${VERSION}.exe`);
     uploadAsset(releaseId, zipPath, 'win-unpacked.zip');
   } finally {
-    try { rmSync(asciiSetup, { force: true }); } catch {}
+    try { unlinkSync(asciiSetup); } catch {}
   }
 
   // 资产齐了再解除草稿正式发布
