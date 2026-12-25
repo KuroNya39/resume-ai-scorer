@@ -1,6 +1,6 @@
 {
   "name": "resume-ai-scorer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "简历 AI 评分助手：读取 PDF/DOCX/图片等格式的简历文件，按目标岗位 JD 由 AI 匹配评分并导出 Excel",
   "author": {
