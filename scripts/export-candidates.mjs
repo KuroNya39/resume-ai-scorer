@@ -64,8 +64,11 @@ function transformCandidates(candidates, fields, mode = 'filter') {
   const headers = selectedConfig.map(cfg => cfg.header);
 
   const rows = [];
+  // 每个候选人占的数据行区间（0 基，闭区间）；合并单元格与行高都按它分块，不再从列值去猜「换人了」
+  const blocks = [];
   for (const c of enriched) {
     const rowCount = getExpandedRowCount(c);
+    const start = rows.length;
     for (let ri = 0; ri < rowCount; ri++) {
       const row = selectedConfig.map(cfg => {
         if (isExpandable(cfg)) {
@@ -77,14 +80,14 @@ function transformCandidates(candidates, fields, mode = 'filter') {
       });
       rows.push(row);
     }
+    blocks.push({ start, end: rows.length - 1 });
   }
 
-  return [headers, ...rows];
+  return { headers, rows, blocks };
 }
 
 function buildGroupedExportData(candidates, fields, mode = 'filter') {
-  const data = transformCandidates(candidates, fields, mode);
-  const rows = data.slice(1);
+  const { headers, rows, blocks } = transformCandidates(candidates, fields, mode);
 
   // 分组标题行 (Row 1)：按字段名的分组归属填标签（与 createStyledSheet 里的 colGroups 同一判据）
   const groupHeaders = fields.map(f => FIELD_GROUP_OF.get(f)?.label);
@@ -95,7 +98,7 @@ function buildGroupedExportData(candidates, fields, mode = 'filter') {
   // 子标题行 (Row 3)：仅二级分组的成员显示原始 header，其他为空
   const subHeaders = fields.map(f => (SUB_GROUP_OF.has(f) ? FIELD_CONFIG[f]?.header ?? f : ''));
 
-  return [groupHeaders, mainHeaders, subHeaders, ...rows];
+  return { groupData: [groupHeaders, mainHeaders, subHeaders, ...rows], blocks };
 }
 
 // ===== 样式化导出 =====
@@ -104,7 +107,7 @@ function buildGroupedExportData(candidates, fields, mode = 'filter') {
  * 表头结构 3 行：分组标题（AI分析 / 基本信息 / 求职期望）/ 二级分组（AI评分 · 教育经历，
  * 横跨各自的子列）/ 列名（档位·匹配度评分·维度得分、学校·专业·学历·时间…）
  */
-async function createStyledSheet(wb, sheetName, groupData, fields) {
+async function createStyledSheet(wb, sheetName, groupData, fields, blocks = []) {
   const ws = wb.addWorksheet(sheetName);
 
   const groupHeaders = groupData[0];  // 分组标题行
@@ -151,7 +154,7 @@ async function createStyledSheet(wb, sheetName, groupData, fields) {
   const isSubCol = (i) => SUB_GROUP_OF.has(fields[i]);
   const expandedCols = fields.map(isExpandedField);
 
-  // 每列所属的分组（null = 没有分组标题，如姓名、在线简历）。只算一次，下面合并 / 补值 / Row 1 样式共用
+  // 每列所属的分组（null = 没有分组标题，如文件名、姓名、简历原文）。只算一次，下面合并 / 补值 / Row 1 样式共用
   const colGroups = fields.map(f => FIELD_GROUP_OF.get(f) || null);
 
   const merges = [];
@@ -167,7 +170,7 @@ async function createStyledSheet(wb, sheetName, groupData, fields) {
   }
 
   // 3c. 没有二级分组的列：有分组标题的合并 Row 2~3（去掉中间分隔线）；
-  //     没有分组标题的（姓名、在线简历）直接合并 Row 1~3，标题占满三行表头高度，上方不留空档
+  //     没有分组标题的（文件名、姓名、简历原文）直接合并 Row 1~3，标题占满三行表头高度，上方不留空档
   for (let c = 0; c < colCount; c++) {
     if (isSubCol(c)) continue;
     if (colGroups[c]) {
@@ -179,22 +182,13 @@ async function createStyledSheet(wb, sheetName, groupData, fields) {
 
   // 3d. 数据行垂直合并（同一候选人占多行时，一人一份的列合并成一格）。
   //     排除的是「可展开字段」——它们一人多段、每行一段（现在只有教育经历）；
-  //     AI 评分数值列一人只有一个值，要跟姓名、评语一样跨行合并
-  const mergeBlocks = [];
-  let blockStart = dataStartRow;
-  for (let r = dataStartRow; r <= totalRows; r++) {
-    const nameVal = groupData[r - 1]?.[0];
-    if (nameVal && r > blockStart) {
-      mergeBlocks.push({ start: blockStart, end: r - 1 });
-      blockStart = r;
-    }
-  }
-  if (blockStart <= totalRows) {
-    mergeBlocks.push({ start: blockStart, end: totalRows });
-  }
+  //     一人占哪几行由 buildGroupedExportData 给出（blocks 是 0 基数据行区间），
+  //     不再从某一列的值去猜「换人了」
+  const mergeBlocks = blocks
+    .map(b => ({ start: b.start + dataStartRow, end: b.end + dataStartRow }))
+    .filter(b => b.end > b.start);
 
   for (const block of mergeBlocks) {
-    if (block.end - block.start < 1) continue;
     for (let c = 0; c < colCount; c++) {
       if (expandedCols[c]) continue;
       merges.push({ s: { r: block.start, c: c + 1 }, e: { r: block.end, c: c + 1 } });
@@ -232,7 +226,7 @@ async function createStyledSheet(wb, sheetName, groupData, fields) {
 
   // --- 分组标题行样式 (Row 1) ---
   // 逐列取格（不用 eachCell）：这趟要按列判断有没有所属分组，有分组的才上底色和白色粗体字，
-  // 无分组列（姓名、在线简历）留给下面 Row 2 那趟 —— 它们的表头是 1~3 行合并的整块
+  // 无分组列（文件名、姓名、简历原文）留给下面 Row 2 那趟 —— 它们的表头是 1~3 行合并的整块
   for (let colIdx = 0; colIdx < colCount; colIdx++) {
     const cell = ws.getCell(1, colIdx + 1);
     const group = colGroups[colIdx];
@@ -401,17 +395,17 @@ async function main() {
     // 组内排序
     groupCandidates.sort((a, b) => (b.totalScore ?? b.score ?? 0) - (a.totalScore ?? a.score ?? 0));
 
-    const groupData = buildGroupedExportData(groupCandidates, fields, mode);
+    const { groupData, blocks } = buildGroupedExportData(groupCandidates, fields, mode);
     const sheetName = makeUniqueSheetName(safeSheetName(position), usedSheetNames);
 
-    await createStyledSheet(wb, sheetName, groupData, fields);
+    await createStyledSheet(wb, sheetName, groupData, fields, blocks);
     sheetCount++;
   }
 
   // 如果没有任何分组，创建默认 sheet
   if (sheetCount === 0) {
-    const emptyData = buildGroupedExportData([], fields, mode);
-    await createStyledSheet(wb, '候选人', emptyData, fields);
+    const { groupData: emptyData, blocks: emptyBlocks } = buildGroupedExportData([], fields, mode);
+    await createStyledSheet(wb, '候选人', emptyData, fields, emptyBlocks);
   }
 
   // 输出路径

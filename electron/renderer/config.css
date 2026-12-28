@@ -170,12 +170,9 @@
   flex-direction: column;
   gap: var(--space-2);
 }
-/* 运行配置卡：卡片标题已去掉，上、下内距 16 → 24（8 网格一档）补足呼吸；左右仍 16。
-   行间距从默认的 8 一路提到 24（两档）：卡里是「来源 / 岗位 / 数量 / 复选 / 按钮」几组功能各异的控件，
-   8px 会让它们糊成一片。16 已能分组，24 是「相关组之间」这一档（§2），
-   在只有这一张卡的首页上留着更松弛——卡片自己高一点，重心也跟着上移，和 §6 的构图一致 */
+/* 运行配置卡：四周内距统一 16；行间距提到 24，分开「岗位 / 简历 / 按钮」几组控件 */
 #run-config-card {
-  padding: var(--space-6) var(--space-4);
+  padding: var(--space-4);
   gap: var(--space-6);
 }
 .card-title {
@@ -600,6 +597,16 @@ button.is-loading::before {
 
 
 /* ===== 简历文件区 ===== */
+/* 卡片内子块默认不收缩，只有简历区可让出高度；简历区内只有列表可滚 */
+#run-config-card > :not(#resume-section) {
+  flex-shrink: 0;
+}
+#resume-section {
+  min-height: 0;
+}
+#resume-section > :not(.resume-list) {
+  flex-shrink: 0;
+}
 .field-row {
   display: flex;
   align-items: baseline;
@@ -658,11 +665,12 @@ button.is-loading::before {
   font-size: var(--text-sm);
   color: var(--text-muted);
 }
+/* 简历列表不封顶：卡片在可用高度内收缩，列表超出时自身滚动 */
 .resume-list {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  max-height: 160px;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }

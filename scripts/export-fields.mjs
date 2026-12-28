@@ -203,6 +203,10 @@ const tenureOf = (c) => currentWorkOf(c).time;
 
 // AI 评语排版统一收口到 ./format-comment.mjs（软件内完成页与 Excel 共用同一份），此处只导入使用
 export const FIELD_CONFIG = {
+  fileName: {
+    header: '文件名',
+    extract: (c) => c.sourceFile || '',
+  },
   name: {
     header: '姓名',
     extract: (c) => c.basicInfo?.name || c.sourceFile || '',
@@ -317,6 +321,7 @@ export const SUB_GROUP_OF = new Map(SUB_GROUPS.flatMap(g => g.fields.map(f => [f
 // 注意：同一分组的成员必须相邻（合并表头按「最小下标 ~ 最大下标」算）——AI 评分的五个数值列、
 // 教育经历四个子字段，中间都别插别的字段，否则会被并进那条合并标题里
 export const DEFAULT_FIELDS = [
+  'fileName',
   'name',
   ...AI_SCORE_SUB_FIELDS,
   'jobRelevanceComment',
@@ -387,6 +392,8 @@ const FIELD_TINTS = {
 
 // 字段 → 用哪个底色。同色的字段写在同一行：改色只动 FIELD_TINTS，改归属只动这里
 const FIELD_TINT_BY_FIELD = {
+  // 文件名是元信息，用中性灰；与右侧姓名的淡蓝相邻，色差足够把两列分开
+  fileName: 'plain',
   name: 'name',
   // AI 评分的五个数值列同属一块，共用一色；列与列之间靠细边框分开
   ...Object.fromEntries(AI_SCORE_SUB_FIELDS.map((f) => [f, 'aiScore'])),
@@ -404,6 +411,8 @@ const FIELD_TINT_BY_FIELD = {
 
 // 除底色外还要额外样式的字段：长文本左对齐 + 自动换行
 const FIELD_ALIGNMENTS = {
+  // 文件名常带岗位、城市、届别等前缀，比较长，允许换行完整显示
+  fileName: { horizontal: 'left', vertical: 'middle', wrapText: true },
   jobRelevanceComment: { horizontal: 'left', vertical: 'top', wrapText: true },
   resumeText: { horizontal: 'left', vertical: 'top', wrapText: true },
 };
@@ -424,6 +433,7 @@ export const FIELD_STYLES = Object.fromEntries(
 
 // 列宽（Excel 的宽度单位约等于一个数字字符，一个汉字占 2 个单位）。不在表里的列用常规宽
 export const COL_WIDTHS = {
+  fileName: 36, // 文件名一般 20~40 个单位宽，给到 36 再靠自动换行兜底
   // AI 评分那几列装的都是 2~3 个字 / 三位数，按表头文字定宽（一个汉字占 2 单位）
   tier: 15,         // ★★★★★：星号在中文字体里按全角宽算，8 放不下五星（表头「档位」本身只要 4）
   matchScore: 12,   // 表头「匹配度评分」正好 10 单位，留一点余量

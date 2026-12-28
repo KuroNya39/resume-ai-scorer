@@ -228,8 +228,9 @@
 
 ### 页面骨架
 
-- 内容列居中且不随窗口横向铺开：`#app` `max-width:720px`、`margin:0 auto`、`padding:16px 40px`。宽度 ≤720 时整列流式铺满。
-- 初始页纵向节奏：页头下方 `#state-initial > #run-config-card` 让开一档 `--space-8` 页面级留白；卡内控件组间距 24px。
+- 内容列居中且不随窗口横向铺开：`#app` `max-width:720px`、`margin:0 auto`、`padding:16px 40px 40px`（底部 40 与左右一致）、`height:100%`（高度钉在视口：初始页在剩余高度内伸缩、不撑出页面滚动；其它状态内容超高时仍由页面滚动承接）。宽度 ≤720 时整列流式铺满。
+- 初始页纵向节奏：页头下沿到卡片的留白 40px（页头 `margin-bottom` 16 + `#state-initial > #run-config-card` `margin-top` 24），与左右 / 底部留白同宽；卡内控件组间距 24px。
+- 初始页卡片在可用高度内收缩：简历列表超出时自身滚动，简历少时卡片按内容自然收短，整页不滚动。
 - 窗口整体缩放：锁宽高比、内容等比（`electron/window.mjs` 的 `lockAspectRatio` + `setZoomFactor`），不用 `transform: scale` 容器或 CSS `zoom`。
 
 ### 单列优先与多列
@@ -344,7 +345,7 @@
 | **卡片** `.card` | — | 白底 + `--shadow-card`、无描边、内距 16、内部 gap 8。 |
 | **岗位选择弹窗** | 与其它弹窗同一套 | 搜索框复用 `.job-picker-search` / `.input-clear`；列表项可点选（按下 accent 10%）；「＋ 添加新岗位」是动作入口，行名 600。 |
 | **简历拖拽区** `.resume-dropzone` | rest / hover（accent 淡底）/ active / focus-visible / `.is-dragover`（accent 淡底 + 蓝虚线边框） | 整块是 `<button>`：点击（含键盘 Enter / 空格）选择简历文件；整窗拖入文件或文件夹均可，仅初始页生效。虚线边框、`--bg-input` 底，标题 600、说明 12px muted。 |
-| **简历列表** `.resume-list` / `.resume-item` | 行 hover 5% 淡底（仅可预览行）/ focus-visible 环；`--parsing` / `--ready` / `--error` 状态色 + 文字 | 姓名是可编辑 input（透明边框、悬停显边框、聚焦 accent + ring-input）；状态文字双通道：识别中 / 解析成功 · N 字 / 解析失败：原因。字数、文件名 12px muted。预览按钮仅解析成功的行可用。列表最大高度 160px 自身滚动。 |
+| **简历列表** `.resume-list` / `.resume-item` | 行 hover 5% 淡底（仅可预览行）/ focus-visible 环；`--parsing` / `--ready` / `--error` 状态色 + 文字 | 姓名是可编辑 input（透明边框、悬停显边框、聚焦 accent + ring-input）；状态文字双通道：识别中 / 解析成功 · N 字 / 解析失败：原因。字数、文件名 12px muted。预览按钮仅解析成功的行可用。列表超出时自身滚动；简历少时卡片按内容收短。 |
 | **设置弹窗** `.settings-box` | 与 `.dialog-box` 同一套进出 | 高度封顶 90vh、表单区 `.settings-body` 自己滚；标题与底部按钮固定；保存后不自动关闭，弹 Toast。 |
 | **弹窗字段** `.dialog-field` | focus / 错误提示 | 标签同 `.field-label`；textarea 隐藏原生 resize，用右下角拖拽手柄 `.textarea-resize-handle`。 |
 | **只读路径框** `.output-dir-field` | 只读展示 | `--bg-subtle` 底、无描边、muted 字、12px。 |

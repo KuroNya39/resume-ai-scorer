@@ -189,7 +189,7 @@ async function runPipeline({ job = '', retry = false, rescoreDir = '', fromExist
       let lastMsg = '';
       const report = () => {
         const done = candidates.filter(c => typeof c.jobRelevanceScore === 'number').length;
-        const msg = `正在用 AI 评分… ${done}/${total} 人`;
+        const msg = `共 ${total} 人 · 已评 ${done}/${total} 人`;
         if (msg === lastMsg) return;
         lastMsg = msg;
         sendProgress(2, 'running', Math.round((done / total) * 100), msg);

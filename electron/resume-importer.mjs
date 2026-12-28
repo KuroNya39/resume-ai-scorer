@@ -10,7 +10,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { basename, extname, resolve } from 'node:path';
 import { UNPACKED_ROOT, termLog, decodeBuffer } from './util.mjs';
 import { parseEducationFromResume, parseWorkExperienceFromResume } from '../scripts/resume-parse.mjs';
-import { degreeRank, normalizeDegreeWord } from '../scripts/degree.mjs';
+import { degreeRank, normalizeDegreeWord, DEGREE_EXTRACT_KEYS } from '../scripts/degree.mjs';
 
 export const SUPPORTED_EXTENSIONS = ['.pdf', '.docx', '.doc', '.txt', '.md', '.png', '.jpg', '.jpeg', '.bmp', '.webp'];
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.bmp', '.webp']);
@@ -231,26 +231,135 @@ async function extractTextFromFile(filePath, ext) {
 }
 
 // ===== 姓名 / 基础信息推断 =====
-const SECTION_HEAD_RE = /^(个人简历|简历|基本信息|个人信息|求职意向|联系方式|教育经历|教育背景|工作经历|工作经验|项目经历|项目经验|专业技能|自我评价|实习经历|获奖经历|证书|语言能力|期望|求职|姓名|年龄|电话|手机|邮箱)/;
+// 学历词统一取 scripts/degree.mjs 的单一数据源（含 OCR 错字）
+const DEGREE_SRC = DEGREE_EXTRACT_KEYS.join('|');
 
-function extractNameFromText(text) {
-  const m = text.match(/姓\s*名\s*[：:]\s*([\u4e00-\u9fa5·]{2,5})/);
-  if (m) return m[1];
-  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 8);
-  for (const line of lines) {
-    if (/^[\u4e00-\u9fa5·]{2,5}$/.test(line) && !SECTION_HEAD_RE.test(line)) return line;
+// 岗位 / 职能词：既用来判断候选词不像姓名，也从文件名里切掉岗位信息
+const ROLE_WORDS = [
+  '高级', '资深', '初级', '中级', '产品', '运营', '经理', '工程师', '设计', '开发', '研发', '算法',
+  '测试', '销售', '专员', '助理', '主管', '总监', '顾问', '分析', '架构', '全栈', '前端', '后端', '岗位', '职位',
+];
+
+// 单独成行时不是姓名的短词：小节标题、状态、个人信息字段、常见城市
+const NAME_STOP_WORDS = new Set([
+  '个人简历', '求职简历', '简历', '基本信息', '个人信息', '联系方式',
+  '教育经历', '教育背景', '工作经历', '工作经验', '项目经历', '项目经验', '校园经历', '实习经历', '实习经验',
+  '实践经历', '专业技能', '专业能力', '个人优势', '核心优势', '个人评价', '自我评价', '自我描述', '个人总结', '个人简介',
+  '兴趣爱好', '获奖经历', '获奖情况', '荣誉奖项', '资格证书', '语言能力', '求职意向', '求职优势', '期望岗位',
+  '期望薪资', '期望城市', '目标岗位', '意向岗位', '应聘岗位', '主修课程', '在校经历', '研究方向', '论文发表',
+  '科研经历', '竞赛经历', '工作技能', '技能特长', '简历编号', '更新时间', '政治面貌',
+  '姓名', '年龄', '性别', '电话', '手机', '邮箱', '出生', '学历', '证书', '期望',
+  ...DEGREE_EXTRACT_KEYS,
+  '在读', '应届', '应届生', '应届毕业生', '毕业生', '实习生', '实习', '男', '女', '未婚', '已婚', '党员', '团员',
+  '群众', '汉族', '民族', '中共党员', '共青团员', '预备党员', '城市', '地址', '身高', '体重', '籍贯',
+  '求职', '应聘', '个人', '简介', '说明', '我的优势', '个人特长', '核心能力', '竞争优势', '统招', '全日制',
+  '非全日制', '留学生', '海归', '校招', '社招', '秋招', '春招', '离职', '在职', '求职中', '找工作',
+  // 常见城市名：单独成行时不是姓名
+  '北京', '上海', '天津', '重庆', '广州', '深圳', '杭州', '南京', '苏州', '成都', '武汉', '西安', '郑州', '长沙',
+  '青岛', '济南', '合肥', '厦门', '福州', '宁波', '无锡', '佛山', '东莞', '珠海', '中山', '惠州', '大连', '沈阳',
+  '哈尔滨', '长春', '石家庄', '太原', '昆明', '贵阳', '南宁', '海口', '兰州', '银川', '西宁', '乌鲁木齐', '呼和浩特',
+  '香港', '澳门', '台北',
+]);
+
+// 明显是岗位 / 机构 / 学科的短词，不当姓名（行首推断与文件名切词共用）
+const NOT_NAME_RE = new RegExp([
+  ...ROLE_WORDS,
+  '实习', '简历', '求职', '应聘', '校招', '社招', '应届', '毕业', '大学', '学院', '学校', '公司', '集团', '科技',
+  '有限', DEGREE_SRC, '信息', '管理', '技术', '项目', '工作', '经验', '能力', '优势', '评价', '经历', '背景',
+  '教育', '联系', '方式', '个人', '基本', '意向', '期望',
+].join('|'));
+const JOB_NOISE_RE = new RegExp(ROLE_WORDS.join('|'), 'g');
+const FILE_NOISE_RE = /(简历|求职|应聘|校招|社招|应届|毕业|实习|resume|curriculum vitae|cv)/ig;
+
+// 姓名后面紧跟这些字样时，说明这一行就是「姓名 + 求职意向 / 联系方式 / 职位」的抬头
+// （BOSS 等导出常见：「曹宸熙求职意向：AI产品经理」「郭凌宜鑫AI产品经理」「张三 | 男 | 22岁」）
+const NAME_AFTER_SRC = `求职|意向|应聘|目标岗位|期望|电话|手机|联系|邮箱|e-?mail|出生|年龄|性别|男|女|岁|学历|${DEGREE_SRC}|党员|团员|应届|工作年限|[｜|/·•,，；;]|[\\dA-Za-z]`;
+const NAME_AFTER_RE = new RegExp(`^(?:${NAME_AFTER_SRC})`, 'i');
+const NAME_PREFIX_RE = new RegExp(`^([\\u4e00-\\u9fa5·]{2,4})(?=\\s*(?:${NAME_AFTER_SRC}))`, 'i');
+// 「姓名：张三」标签行：值到这些字段 / 分隔符为止
+const LABELED_NAME_RE = new RegExp(`姓\\s*名\\s*[：:]\\s*([\\u4e00-\\u9fa5·\\s]{2,10}?)(?=\\s*(?:${NAME_AFTER_SRC}|民族|籍贯|政治面貌|毕业)|\\s*$)`, 'm');
+
+function cleanNameCandidate(raw) {
+  const name = String(raw || '').replace(/\s+/g, '');
+  const hanCount = name.replace(/[^\u4e00-\u9fa5]/g, '').length;
+  // 中文姓名一般 2~4 字；带间隔号的少数民族姓名放宽到 8 个汉字
+  const valid = /^[\u4e00-\u9fa5]{2,4}$/.test(name)
+    || (name.includes('·') && /^[\u4e00-\u9fa5·]{2,10}$/.test(name) && hanCount >= 2 && hanCount <= 8);
+  if (!valid || NAME_STOP_WORDS.has(name) || NOT_NAME_RE.test(name)) return '';
+  return name;
+}
+
+// 去掉哈希串、分隔符、纯英文行等，留下可能写着姓名的文本行（最多取 limit 行）
+function meaningfulLines(text, limit = 20) {
+  const lines = [];
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line || !/[\u4e00-\u9fa5]/.test(line)) continue;
+    lines.push(line);
+    if (lines.length >= limit) break;
+  }
+  return lines;
+}
+
+// 「姓名：张三」标签最可靠；兼容「姓 名：张 三」与后面同一行跟着电话等字段
+function extractLabeledName(text) {
+  const m = text.match(LABELED_NAME_RE);
+  return m ? cleanNameCandidate(m[1]) : '';
+}
+
+function extractNameFromText(lines) {
+  const head = lines.slice(0, 12);
+  // ① 行首姓名 + 求职意向 / 联系方式等（先扫全部行，避免被更靠前的城市、学校短行抢走）
+  for (const line of head) {
+    const m = line.match(NAME_PREFIX_RE);
+    if (!m) continue;
+    const n = cleanNameCandidate(m[1]);
+    if (n) return n;
+  }
+  // ② 姓名单独占一行（Word / PDF 抬头常见）
+  for (const line of head) {
+    const n = cleanNameCandidate(line);
+    if (n) return n;
   }
   return '';
 }
 
-function extractNameFromFileName(fileName) {
-  const base = fileName.replace(/\.[^.]+$/, '').trim();
-  const stripped = base
-    .replace(/[（(][^）)]*[）)]/g, ' ')
-    .replace(/(个人简历|简历|resume|cv)/ig, ' ');
-  const tokens = stripped.split(/[\s_\-—–·.]+/).map(t => t.replace(/的$/, '')).filter(Boolean);
-  const cand = tokens.find(t => /^[\u4e00-\u9fa5·]{2,4}$/.test(t) && !SECTION_HEAD_RE.test(t));
-  return cand || '';
+const baseNameOf = (fileName) => fileName.replace(/\.[^.]+$/, '').trim();
+
+function nameCandidatesIn(segment) {
+  const cleaned = segment.replace(FILE_NOISE_RE, ' ').replace(JOB_NOISE_RE, ' ');
+  // 先切出连续汉字片段再过滤，避免长串把姓名和岗位粘在一起
+  return [...cleaned.matchAll(/[\u4e00-\u9fa5·]{2,8}/g)]
+    .map(m => cleanNameCandidate(m[0]))
+    .filter(Boolean);
+}
+
+function extractFileNameNameCandidates(fileName) {
+  const inner = [];
+  const outer = baseNameOf(fileName).replace(/【[^】]*】|\[[^\]]*\]|［[^］]*］|（[^）]*）|\([^)]*\)/g, (m) => {
+    inner.push(m.slice(1, -1));
+    return ' ';
+  });
+  // 括号外（「…】曹宸熙 27年应届生」）优先于括号内（括号里多半是岗位 / 城市）
+  return [...new Set([...nameCandidatesIn(outer), ...nameCandidatesIn(inner.join(' '))])];
+}
+
+// 文件名里切出的候选若正好是正文抬头的开头（单独成行 / 姓名 + 求职意向 / 姓名 + 英文职位），直接采用
+function lineStartsWithName(line, name) {
+  if (line === name) return true;
+  if (!line.startsWith(name)) return false;
+  return NAME_AFTER_RE.test(line.slice(name.length).replace(/^[\s｜|/·•,]+/, ''));
+}
+
+function extractName(text, fileName) {
+  const labeled = extractLabeledName(text);
+  if (labeled) return labeled;
+  const lines = meaningfulLines(text, 20);
+  const fileCands = extractFileNameNameCandidates(fileName);
+  for (const cand of fileCands) {
+    if (lines.some(l => lineStartsWithName(l, cand))) return cand;
+  }
+  return extractNameFromText(lines) || fileCands[0] || baseNameOf(fileName);
 }
 
 function extractAge(text) {
@@ -309,7 +418,7 @@ export async function parseResumeFile(filePath) {
   for (const e of educationExperience) {
     if (e.degree && degreeRank(e.degree) > degreeRank(highestDegree)) highestDegree = e.degree;
   }
-  const name = extractNameFromText(text) || extractNameFromFileName(fileName) || fileName.replace(/\.[^.]+$/, '');
+  const name = extractName(text, fileName);
   const basicInfo = {
     name,
     age: extractAge(text),

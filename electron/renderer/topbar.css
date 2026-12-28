@@ -161,10 +161,11 @@ header h1 {
   gap: var(--space-4); /* 卡间 16px（比紧凑档 12 再松一格，配合外扩边距给卡片更多呼吸） */
   justify-content: flex-start;
 }
-/* 运行配置卡再让开一档：状态条贴顶后卡片紧跟其下显得「顶头」，这里补一段页面级留白。
-   取 --space-8(32) = §2 的「页面级留白」档，不新造值。 */
+/* 页头下沿到卡片留 40（页头 margin-bottom 16 + 这里 24），与左右、底部留白同宽；
+   卡片在可用高度内收缩，简历少时按内容收短 */
 #state-initial > #run-config-card {
-  margin-top: var(--space-8);
+  margin-top: var(--space-6);
+  min-height: 0;
 }
 /* ===== 执行进度页 =====
    标题、步骤 1/2/3 与按钮紧凑靠上、等距排列（不随窗口高度拉开）；卡片不拉满整页、
