@@ -80,8 +80,17 @@ const parseExpectSection = memoByCandidate((c) => {
       if (!PIPE_RE.test(rest)) continue;
       const values = rest.split(PIPE_RE).map(s => s.trim().replace(LEAD_COLONS_RE, '')).filter(Boolean);
       if (values.length < 2 || values[0].length > 20 || values[1].length > 30) continue;
-      if (!values.some(v => SALARY_LINE_RE.test(v))) continue;
-      return classifyExpectValues(values, 30);
+      // 值里可能混着「期望薪资：30-35K」这种带标签的写法（BOSS 导出 PDF 头部一行），
+      // 先按标签取，剩下的没标签值再按顺序归类
+      const { out, unlabeled } = splitLabeledValues(values);
+      const hasSalary = !!out.expectSalary || unlabeled.some(v => SALARY_LINE_RE.test(v));
+      if (!hasSalary) continue;
+      if (unlabeled.length >= 2) return { ...classifyExpectValues(unlabeled, 30), ...out };
+      if (Object.keys(out).length > 0) {
+        // 带标签值之外只剩一个短值，一般是岗位（「求职意向：软件测试 | 期望薪资：30-35K | 期望城市：深圳」）
+        if (!out.expectPosition && unlabeled.length === 1 && unlabeled[0].length <= 30) out.expectPosition = unlabeled[0];
+        return out;
+      }
     }
   }
 
@@ -112,10 +121,10 @@ const parseExpectSection = memoByCandidate((c) => {
 // 取值遇到 | 就停：BOSS 导出的 PDF 头部是「个人情况 | 期望薪资：30-60K | 期望城市：深圳」一行，
 // 不把 | 排除掉就会把后面的「| 期望城市：深圳」一起吞进薪资里。
 const EXPECT_LABEL_RES = {
-  expectCity: /期望(?:城市|地点|工作城市|工作地点)\s*[：:]\s*([^\n\r，,。;；|｜]{1,20})/,
-  expectPosition: /期望(?:职位|岗位|职业)\s*[：:]\s*([^\n\r，,。;；|｜]{1,30})/,
-  expectIndustry: /期望行业\s*[：:]\s*([^\n\r，,。;；|｜]{1,30})/,
-  expectSalary: /期望(?:薪资|薪水|月薪|待遇)\s*[：:]\s*([^\n\r，,。;；|｜]{1,20})/,
+  expectCity: /(?:(?:期望|意向|目标)(?:城市|地点|工作城市|工作地点)|工作(?:城市|地点))\s*[：:]\s*([^\n\r，,。;；|｜]{1,20})/,
+  expectPosition: /(?:(?:期望|意向|目标)(?:职位|岗位|职业)|求职(?:意向|目标|岗位)|应聘(?:职位|岗位))\s*[：:]\s*([^\n\r，,。;；|｜]{1,30})/,
+  expectIndustry: /(?:期望|意向)行业\s*[：:]\s*([^\n\r，,。;；|｜]{1,30})/,
+  expectSalary: /(?:期望(?:薪资|薪水|月薪|年薪|待遇|工资)|薪资要求)\s*[：:]\s*([^\n\r，,。;；|｜]{1,20})/,
 };
 
 function findLabeled(text, re) {
@@ -163,7 +172,11 @@ const parseExpectHeaderLine = memoByCandidate((c) => {
         }
       }
       if (hit || EXPECT_HEADER_META_RE.test(f) || EXPECT_SECTION_HEADS.includes(f)) continue;
-      if (!out.expectPosition && f.length <= 30) out.expectPosition = f;
+      if (!out.expectPosition && f.length <= 30) { out.expectPosition = f; continue; }
+      // 头部行里剩下的短中文词多半是城市（如「求职目标：高级软件测试工程师 / 软件项目负责人 | 深圳」）
+      if (!out.expectCity && /^[一-龥]{2,6}$/.test(f) && !/不限|经验|岁|到岗|在职|离职|应届|本科|硕士|博士|大专|专科|高中|中专/.test(f)) {
+        out.expectCity = f;
+      }
     }
     if (Object.keys(out).length > 0) return out;
   }
@@ -433,7 +446,7 @@ export const FIELD_STYLES = Object.fromEntries(
 
 // 列宽（Excel 的宽度单位约等于一个数字字符，一个汉字占 2 个单位）。不在表里的列用常规宽
 export const COL_WIDTHS = {
-  fileName: 36, // 文件名一般 20~40 个单位宽，给到 36 再靠自动换行兜底
+  fileName: 24, // 文件名一般 20~40 个单位宽，窄一点、靠自动换行完整显示
   // AI 评分那几列装的都是 2~3 个字 / 三位数，按表头文字定宽（一个汉字占 2 单位）
   tier: 15,         // ★★★★★：星号在中文字体里按全角宽算，8 放不下五星（表头「档位」本身只要 4）
   matchScore: 12,   // 表头「匹配度评分」正好 10 单位，留一点余量
@@ -445,7 +458,7 @@ export const COL_WIDTHS = {
   // 22 够放下 11 字，又只比常规列(18)宽一点，不会空出一大截
   eduSchool: 22,
   eduMajor: 22,
-  eduTime: 16,   // 「2020.09-2024.06」这类，比常规列窄一档
+  eduTime: 18,   // 「2020.09 - 2024.06」这类，比常规列窄一档
   eduDegree: 8,  // 「本科」两个字，最窄
 };
 export const DEFAULT_COL_WIDTH = 18;

@@ -9,7 +9,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { basename, extname, resolve } from 'node:path';
 import { UNPACKED_ROOT, termLog, decodeBuffer } from './util.mjs';
-import { parseEducationFromResume, parseWorkExperienceFromResume } from '../scripts/resume-parse.mjs';
+import { parseEducationFromResume, parseWorkExperienceFromResume, stripResumeNoise } from '../scripts/resume-parse.mjs';
 import { degreeRank, normalizeDegreeWord, DEGREE_EXTRACT_KEYS } from '../scripts/degree.mjs';
 
 export const SUPPORTED_EXTENSIONS = ['.pdf', '.docx', '.doc', '.txt', '.md', '.png', '.jpg', '.jpeg', '.bmp', '.webp'];
@@ -26,10 +26,12 @@ export const isSupportedResumeFile = (filePath) => SUPPORTED_EXTENSIONS.includes
 
 // ===== 文本清洗 =====
 export function cleanResumeText(raw) {
-  return String(raw || '')
-    .replace(/\r\n?/g, '\n')
-    .replace(/[\u200B-\u200D\uFEFF]/g, '')
-    .replace(/\u00A0/g, ' ')
+  return stripResumeNoise(
+    String(raw || '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200D\uFEFF]/g, '')
+      .replace(/\u00A0/g, ' ')
+  )
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
@@ -266,16 +268,19 @@ const NOT_NAME_RE = new RegExp([
   ...ROLE_WORDS,
   '实习', '简历', '求职', '应聘', '校招', '社招', '应届', '毕业', '大学', '学院', '学校', '公司', '集团', '科技',
   '有限', DEGREE_SRC, '信息', '管理', '技术', '项目', '工作', '经验', '能力', '优势', '评价', '经历', '背景',
-  '教育', '联系', '方式', '个人', '基本', '意向', '期望',
+  '教育', '联系', '方式', '个人', '基本', '意向', '期望', '电子', '手机', '邮件', '号码', '地址', '微信', '邮箱', '电话',
 ].join('|'));
 const JOB_NOISE_RE = new RegExp(ROLE_WORDS.join('|'), 'g');
 const FILE_NOISE_RE = /(简历|求职|应聘|校招|社招|应届|毕业|实习|resume|curriculum vitae|cv)/ig;
 
 // 姓名后面紧跟这些字样时，说明这一行就是「姓名 + 求职意向 / 联系方式 / 职位」的抬头
 // （BOSS 等导出常见：「曹宸熙求职意向：AI产品经理」「郭凌宜鑫AI产品经理」「张三 | 男 | 22岁」）
-const NAME_AFTER_SRC = `求职|意向|应聘|目标岗位|期望|电话|手机|联系|邮箱|e-?mail|出生|年龄|性别|男|女|岁|学历|${DEGREE_SRC}|党员|团员|应届|工作年限|[｜|/·•,，；;]|[\\dA-Za-z]`;
+const NAME_FIELD_SRC = `求职|意向|应聘|目标岗位|期望|电话|手机|联系|邮箱|e-?mail|出生|年龄|性别|男|女|岁|学历|${DEGREE_SRC}|党员|团员|应届|工作年限|1[3-9]\\d{9}|[A-Za-z]+(?:产品|经理|工程师|运营|销售|研发|测试|设计|开发|实习|管培)`;
+// 标点分隔符后必须紧跟已知字段（或手机号 / 年份），避免「问题，并解决…」被误判成「姓名，」
+const NAME_SEP_SRC = `[｜|/·•,，；;](?:\\s*(?:${NAME_FIELD_SRC}|\\d{2}\\s*岁|\\d{4}))`;
+const NAME_AFTER_SRC = `${NAME_FIELD_SRC}|${NAME_SEP_SRC}`;
 const NAME_AFTER_RE = new RegExp(`^(?:${NAME_AFTER_SRC})`, 'i');
-const NAME_PREFIX_RE = new RegExp(`^([\\u4e00-\\u9fa5·]{2,4})(?=\\s*(?:${NAME_AFTER_SRC}))`, 'i');
+const NAME_PREFIX_RE = new RegExp(`^([\\u4e00-\\u9fa5·]{2,4}?)(?=\\s*(?:${NAME_AFTER_SRC}))`, 'i');
 // 「姓名：张三」标签行：值到这些字段 / 分隔符为止
 const LABELED_NAME_RE = new RegExp(`姓\\s*名\\s*[：:]\\s*([\\u4e00-\\u9fa5·\\s]{2,10}?)(?=\\s*(?:${NAME_AFTER_SRC}|民族|籍贯|政治面貌|毕业)|\\s*$)`, 'm');
 
@@ -351,6 +356,36 @@ function lineStartsWithName(line, name) {
   return NAME_AFTER_RE.test(line.slice(name.length).replace(/^[\s｜|/·•,]+/, ''));
 }
 
+// 英文简历（文件名如「Ivan_高级产品经理_8年.pdf」）：取文件名里第一个像名字的英文词
+const EN_NAME_FILE_BAD_RE = /^(?:resume|cv|curriculum|vitae|product|manager|engineer|senior|junior|lead|head|years?|yrs?|boss|pdf|docx?|data|ai|pm|bd|hr|qa|it)$/i;
+const EN_NAME_LINE_BAD_RE = /\b(?:resume|curriculum|vitae|summary|profile|experience|education|skills?|contact|address|phone|email|linkedin|github|portfolio|engineer|manager|specialist|coordinator|developer|designer|analyst|consultant|director|lead|senior|junior|intern|assistant|product|project|marketing|operations|sales|finance|human|resources)\b/i;
+
+function extractEnglishNameFromFileName(fileName) {
+  const outer = baseNameOf(fileName).replace(/【[^】]*】|\[[^\]]*\]|［[^］]*］|（[^）]*）|\([^)]*\)/g, ' ');
+  const tokens = outer.split(/[\s_\-–—|｜,，.]+/).map(t => t.trim()).filter(Boolean);
+  const cands = tokens.filter(t => /^[A-Za-z][A-Za-z.'-]{1,20}$/.test(t) && !EN_NAME_FILE_BAD_RE.test(t));
+  if (!cands.length) return '';
+  const name = cands[0];
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+// 英文简历：抬头第一行通常是「First Last」姓名（如 Ivan Nagornyi / MATTEO GANGEMI）
+function extractEnglishNameFromText(text) {
+  const lines = stripResumeNoise(text).split('\n').map(l => l.trim()).filter(Boolean);
+  for (const line of lines.slice(0, 12)) {
+    if (line.length > 50 || /[@\d|｜·•,:;\/\\()（）\[\]{}<>]/.test(line)) continue;
+    if (EN_NAME_LINE_BAD_RE.test(line)) continue;
+    if (!/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ.'’-]*(?:\s+[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ.'’-]*){1,3}$/.test(line)) continue;
+    const words = line.split(/\s+/);
+    if (words.some(w => w.length > 20 || (w.length < 2 && !/^[A-Z]\.?$/.test(w)))) continue;
+    if (line === line.toUpperCase()) {
+      return words.map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+    }
+    return line;
+  }
+  return '';
+}
+
 function extractName(text, fileName) {
   const labeled = extractLabeledName(text);
   if (labeled) return labeled;
@@ -359,11 +394,12 @@ function extractName(text, fileName) {
   for (const cand of fileCands) {
     if (lines.some(l => lineStartsWithName(l, cand))) return cand;
   }
-  return extractNameFromText(lines) || fileCands[0] || baseNameOf(fileName);
+  return extractNameFromText(lines) || fileCands[0] || extractEnglishNameFromText(text)
+    || extractEnglishNameFromFileName(fileName) || baseNameOf(fileName);
 }
 
 function extractAge(text) {
-  const m = text.match(/(?:^|[^\d])(\d{2})\s*岁/);
+  const m = text.match(/(?:^|[^\d])(\d{2})\s*岁/) || text.match(/年龄\s*[：:]\s*(\d{2})(?!\d)/);
   if (!m) return '';
   const n = Number(m[1]);
   return n >= 16 && n <= 70 ? `${n}岁` : '';
@@ -371,8 +407,28 @@ function extractAge(text) {
 
 function extractWorkYears(text) {
   const m = text.match(/(?:工作年限|工作经验|工作经历)\s*[：:]\s*(\d{1,2})\s*年/)
-    || text.match(/(\d{1,2})\s*年(?:以上)?(?:工作)?经验/);
+    || text.match(/(\d{1,2})\s*年(?:以上)?(?:工作)?经验/)
+    || text.match(/工作\s*(\d{1,2})\s*年/)
+    || text.match(/(\d{1,2})\+?\s*years?(?:\s+of)?\s+(?:relevant\s+|professional\s+|hands-on\s+)?experience/i);
   return m ? `${m[1]}年` : '';
+}
+
+// 教育经历只解析出一条且缺专业/学历时，从基本信息栏的「专业：」「学历：」标签补
+function fillEducationFromLabels(educationExperience, text) {
+  if (educationExperience.length !== 1) return educationExperience;
+  const e = educationExperience[0];
+  if (!e.major) {
+    const m = text.match(/(?:所学)?专业\s*[：:]\s*([\u4e00-\u9fa5A-Za-z][\u4e00-\u9fa5A-Za-z0-9（）()·/\-]{1,25}?)(?=\s*(?:联系|电话|手机|邮箱|学历|学位|毕业|院校|学校|\n|$))/);
+    if (m) e.major = m[1].trim();
+  }
+  if (!e.degree) {
+    const m = text.match(/(?:最高)?学历\s*[：:]\s*([\u4e00-\u9fa5]{2,4})/);
+    if (m) {
+      const d = DEGREE_EXTRACT_KEYS.find(k => m[1].includes(k));
+      if (d) e.degree = normalizeDegreeWord(d);
+    }
+  }
+  return educationExperience;
 }
 
 // ===== 对外入口 =====
@@ -402,13 +458,13 @@ export async function parseResumeFile(filePath) {
       : new Error('未能从文件中提取到文字内容');
   }
 
-  const educationExperience = parseEducationFromResume(text).map(e => ({
+  const educationExperience = fillEducationFromLabels(parseEducationFromResume(text).map(e => ({
     time: e.time || '',
     school: e.school || '',
     major: e.major || '',
     degree: normalizeDegreeWord(e.degree || '') || e.degree || '',
-  }));
-  const workExperience = parseWorkExperienceFromResume(text).map(w => ({
+  })), text);
+  const workExperience = parseWorkExperienceFromResume(text).filter(w => !w.embedded).map(w => ({
     time: w.time || '',
     company: w.company || '',
     position: w.position || '',

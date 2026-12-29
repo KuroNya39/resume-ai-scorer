@@ -3,6 +3,7 @@
 // 所以导出前用 AI 评语里格式稳定的「第一学历 / 最高学历」两行做准绳修正，
 // 再用简历正文补时间/专业，最后按学历层次重排（最高学历在第一行）。
 import { DEGREE_ANY_RE, degreeRank } from './degree.mjs';
+import { EN_SCHOOL_WORD_RE, EDU_RANGE_RE, formatEduTime } from './resume-parse.mjs';
 
 // ===== 教育经历修正：以 AI 评语中的「第一学历/最高学历」为准绳 =====
 // 正则从 OCR 简历文本里抠教育经历对噪音很脆弱：OCR 会把校名前的汉字吞进学校名
@@ -28,7 +29,7 @@ const DEGREE_EXACT_RE = new RegExp('^(?:' + DEGREE_ANY_RE.source + ')$');
 function schoolLooksReal(name) {
   const n = (name || '').replace(/\s+/g, '');
   if (!n || n.length < 4) return false;
-  if (!SCHOOL_END_RE.test(n)) return false;
+  if (!SCHOOL_END_RE.test(n) && !EN_SCHOOL_WORD_RE.test(name || '')) return false;
   if (/证书|资格|英语|人力资源|收藏|经历概览|招聘|比赛|大赛|奖学金|志愿|竞赛|实习/.test(n)) return false;
   return true;
 }
@@ -135,10 +136,14 @@ export function enrichEducationFromComment(c) {
     if (hit >= 0) {
       used.add(hit);
       const ex = existing[hit];
+      // AI 评语里的「专业未注明」是占位词：简历正文已解析出专业时以正文为准，正文也没有才保留占位
+      const aiMajorPlaceholder = /^(?:专业未注明|未注明|未知|不详|未提供|无)$/.test(ai.major || '');
+      // 旧数据里括号注释（「(国家统招)」）当专业存下来的，也别盖过 AI/占位
+      const exMajor = /^[（(][^）)]*[）)]$/.test(ex.major || '') ? '' : (ex.major || '');
       merged.push({
         time: ai.time || ex.time || '',
         school: ai.school,
-        major: ai.major || ex.major || '',
+        major: aiMajorPlaceholder ? (exMajor || ai.major || '') : (ai.major || exMajor || ''),
         degree: ai.degree || ex.degree || '',
       });
     } else {
@@ -172,8 +177,10 @@ function findSchoolContextFromText(resumeText, school) {
   const before = t.slice(Math.max(0, idx - 60), idx);
   const after = t.slice(idx + school.length, Math.min(t.length, idx + school.length + 90));
   const win = before + school + after;
-  const tm = win.match(/(\d{4})\s*[-–—~～至]\s*(\d{4})/);
-  const time = tm ? `${tm[1]} - ${tm[2]}` : '';
+  // 时间区间带月份也要认（「2019.9-2022.4南京邮电大学」），有月份写成 2019.09 - 2022.04；
+  // 也支持「2005.9--2009.7」双横线和「2025级在读 / 至今」
+  const tm = win.match(EDU_RANGE_RE);
+  const time = tm ? formatEduTime(tm[1], tm[2], tm[3], tm[4]) : '';
   // 专业：校名后到「时间/专业排名/主修课程」等锚点前的文本；含 OCR 噪音词则放弃
   const mj = after.match(MAJOR_END_RE);
   let major = '';

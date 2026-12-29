@@ -13,6 +13,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ExcelJS from 'exceljs';
 import { commentToRuns } from './format-comment.mjs';
+import { stripResumeNoise } from './resume-parse.mjs';
 
 // ===== CLI 参数解析 =====
 function parseArgs() {
@@ -358,6 +359,9 @@ async function main() {
   const inputPath = resolve(opts.input);
   const input = JSON.parse(readFileSync(inputPath, 'utf-8'));
   const candidates = input.candidates || input;
+
+  // 旧批次里存的简历文本可能带 PDF 兼容字、水印哈希串、被拆开的空格，导出前统一清洗，期望/在职/教育补全才认得出
+  candidates.forEach((c) => { if (c.resumeText) c.resumeText = stripResumeNoise(c.resumeText); });
 
   // 用 AI 评语修正教育经历（校名/专业/学历以 AI 为准，修复 OCR 抓脏的学校名、丢掉误抓条目）
   candidates.forEach(enrichEducationFromComment);
