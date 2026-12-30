@@ -328,6 +328,7 @@ const EN_DATE_RANGE_RE = new RegExp(
 );
 const EN_DEGREE_SRC = 'Ph\\.?\\s?D\\.?|Doctor(?:ate)?|Master(?:\'s|’s|s)?|M\\.?\\s?Sc\\.?|M\\.?\\s?Eng\\.?|M\\.?\\s?Phil\\.?|MBA|M\\.?\\s?A\\.?|M\\.?\\s?S\\.?|Bachelor(?:\'s|’s)?|B\\.?\\s?Sc\\.?|B\\.?\\s?Eng\\.?|B\\.?\\s?Tech\\.?|B\\.?\\s?A\\.?|B\\.?\\s?S\\.?|Associate(?:\'s|’s)?';
 const EN_DEGREE_RE = new RegExp(`\\b(?:${EN_DEGREE_SRC})(?![A-Za-z])`, 'i');
+const EN_BULLET_RE = /^[•·*▪\-–—]/;
 export const EN_SCHOOL_WORD_RE = /\b(?:Universit[\p{L}]*|College|Institute|Academy|Polytechnic|Hochschule|École|Ecole|Scuola|Instituto|Politecnico|School)(?![\p{L}])/iu;
 const EN_MONTH_YEAR_RE = new RegExp(`^(${EN_MONTH_SRC})\\.?,?\\s*((?:19|20)\\d{2})$`, 'i');
 
@@ -396,16 +397,15 @@ function extractEnSchoolFromLine(line) {
   const rightWords = right.trim().split(/\s+/).filter(Boolean);
   const pickedRight = [];
   for (const w of rightWords) {
-    if (/^[|｜,;:()\[\]—–-]/.test(w)) break;
-    const hasTrailPunct = /[|｜,;:()\[\]—–-]$/.test(w);
-    const clean = w.replace(/[|｜,;:()\[\]—–-]+$/, '');
-    if (!clean) break;
-    if (/\d/.test(clean)) break;
-    if (EN_DEGREE_RE.test(clean)) break;
+    if (/^[|｜,，;:()\[\]—–-]/.test(w)) break;
+    // 逗号后没空格时（"Nationalities,Electronic"）只取逗号前的词就停
+    const punctIdx = w.search(/[,，|｜;:()\[\]]/);
+    const clean = (punctIdx >= 0 ? w.slice(0, punctIdx) : w).replace(/[|｜,;:()\[\]—–-]+$/, '');
+    if (!clean || /\d/.test(clean) || EN_DEGREE_RE.test(clean)) break;
     const isCap = /^[A-ZÀ-Ý][A-Za-zÀ-ÿ.'’&-]*$/.test(clean) || EN_TITLE_SMALL_WORDS.has(clean.toLowerCase());
     if (!isCap) break;
     pickedRight.push(clean);
-    if (hasTrailPunct) break;
+    if (punctIdx >= 0 || /[—–-]$/.test(w)) break;
   }
   const school = [...pickedLeft, m[0], ...pickedRight].join(' ').replace(/\s+/g, ' ').trim();
   return cleanEnSchoolName(school);
@@ -433,6 +433,23 @@ function extractEnMajorFromPhrase(phrase) {
   s = s.replace(/^[\s,，|｜·•\-–—:：]+|[\s,，|｜·•\-–—:：]+$/g, '').trim();
   if (!s || s.length > 60) return '';
   return s;
+}
+
+function splitEnSegs(line) {
+  return String(line || '').split(/[,，]/).map(x => x.trim()).filter(Boolean);
+}
+
+// 学历单独成段或单独一行时（"…, Electronic Information Engineering, Bachelor"），
+// 从同一行 / 相邻行的逗号分段里找专业
+function extractEnMajorFromOtherSegs(segs, school) {
+  for (const seg of segs) {
+    if (school && seg.includes(school)) continue;
+    if (EN_DEGREE_RE.test(seg) || EN_DATE_RANGE_RE.test(seg) || /\b(?:19|20)\d{2}\b/.test(seg)) continue;
+    if (/^(?:gpa|courses?|relevant|core|activities|the main)\b/i.test(seg) || EN_EDU_END_RE.test(seg)) continue;
+    const m = extractEnMajorFromPhrase(seg);
+    if (m) return m;
+  }
+  return '';
 }
 
 // 在英文教育段里找时间：优先区间（2016.09-2018.01 / Sep 2016 - Jun 2018），再退到单独的毕业年份
@@ -477,20 +494,21 @@ function parseEnglishEducationFromText(cleaned) {
     const hasSchool = EN_SCHOOL_WORD_RE.test(line);
     // 没学校关键词时要求行内有逗号分段（"B.Sc. Computer Science, MIT, 2020"）
     if (!hasSchool && !line.includes(',')) continue;
-    const segs = line.split(',').map(x => x.trim()).filter(Boolean);
+    const segs = splitEnSegs(line);
     const school = extractEnSchoolFromLine(line) || (() => {
       const seg = segs.find(x => !EN_DEGREE_RE.test(x) && !/^(?:19|20)\d{2}/.test(x) && !EN_DATE_RANGE_RE.test(x));
       return seg ? titleCaseIfAllCaps(seg) : '';
     })();
     if (!school) continue;
     // 专业取学历所在的那一段（到逗号/学校/时间为止）
-    let phrase = segs.find(x => EN_DEGREE_RE.test(x)) || line;
+    const degSeg = segs.find(x => EN_DEGREE_RE.test(x)) || line;
     // 同一段里还有学校/时间的话去掉
-    phrase = phrase.replace(school, ' ');
+    let phrase = degSeg.replace(school, ' ');
     const t2 = phrase.match(EN_DATE_RANGE_RE);
     if (t2) phrase = phrase.slice(0, t2.index) + ' ' + phrase.slice(t2.index + t2[0].length);
     phrase = phrase.replace(/\b(?:19|20)\d{2}\b/g, ' ');
-    const major = extractEnMajorFromPhrase(phrase);
+    let major = extractEnMajorFromPhrase(phrase);
+    if (!major) major = extractEnMajorFromOtherSegs(segs, school);
     const degWord = enDegreeToCn(dm[0]);
     out.push({ time, school, major, degree: degWord });
     usedLines.add(i);
@@ -527,6 +545,13 @@ function parseEnglishEducationFromText(cleaned) {
       // 学历行可能是 "Master in International Business" / "Bachelor of Business Administration"
       const phrase = degLine.replace(EN_DATE_RANGE_RE, ' ').replace(/\b(?:19|20)\d{2}\b/g, ' ');
       major = extractEnMajorFromPhrase(phrase);
+    }
+    if (!major) {
+      for (const bl of block) {
+        if (bl === degLine || EN_BULLET_RE.test(bl)) continue;
+        major = extractEnMajorFromOtherSegs(splitEnSegs(bl), school);
+        if (major) break;
+      }
     }
     out.push({
       time: time || '',
@@ -621,6 +646,7 @@ function looksLikeEnPosition(s) {
 }
 
 const EN_COMPANY_SUFFIX_RE = /\b(?:Inc\.?|Incorporated|Ltd\.?|Limited|LLC|L\.L\.C\.|Corp\.?|Corporation|Co\.?|Company|Group|Holdings?|Technologies|Technology|Solutions|Systems|Labs?|Partners|Agency|Studio|Bank|University|Enterprises?|Industries|Capital|Ventures|Foundation|Network)\b|S\.p\.A\.?|GmbH|PLC/i;
+const EN_COMPANY_SUFFIX_GLOBAL_RE = new RegExp(EN_COMPANY_SUFFIX_RE.source, 'gi');
 
 function cleanEnPosition(raw) {
   return String(raw || '')
@@ -641,7 +667,7 @@ function looksLikeEnCompany(s) {
   const t = String(s || '').trim();
   if (t.length < 2 || t.length > 70) return false;
   if (/[.;!?]$/.test(t) && t.split(/\s+/).length > 4) return false;
-  if (/^[•·*\-–—]/.test(t)) return false;
+  if (EN_BULLET_RE.test(t)) return false;
   if (EN_DATE_RANGE_RE.test(t)) return false;
   if (isEnLocationLine(t)) return false;
   if (EN_COMPANY_SUFFIX_RE.test(t)) return true;
@@ -665,6 +691,27 @@ function splitEnRoleCompany(parts) {
     return { position, company };
   }
   return { position: cleanEnPosition(ps[0]), company: cleanEnCompany(ps.slice(1).join(' ')) };
+}
+
+// 日期在行首时，日期后面可能直接连写「公司 + 职位」
+// （"×× Communication Technologies Co., Ltd.Engineer,Staff/Manager"）
+function splitEnLeadingDateAfter(after, nextLine) {
+  const s = String(after || '').trim();
+  if (!s || isEnLocationLine(s)) return null;
+  let last = null;
+  for (const m of s.matchAll(EN_COMPANY_SUFFIX_GLOBAL_RE)) last = m;
+  if (!last) return null;
+  const companyRaw = s.slice(0, last.index + last[0].length).trim();
+  let rest = s.slice(last.index + last[0].length).replace(/^[\s,，;:–—\-]+/, '').trim();
+  if (!rest) return null;
+  let ok = looksLikeEnPosition(rest);
+  if (!ok && nextLine && /^[A-Za-z][A-Za-z ,/&.'-]{0,39}$/.test(nextLine)) {
+    const joined = `${rest} ${nextLine}`.trim();
+    ok = looksLikeEnPosition(joined);
+    if (ok) rest = joined;
+  }
+  if (!ok) return null;
+  return { company: cleanEnCompany(companyRaw), position: cleanEnPosition(rest) };
 }
 
 // 工作经历按时间倒序：「至今」的在职经历排最前，其余按起始时间由近到远；
@@ -703,7 +750,7 @@ function parseEnglishWorkExperience(cleaned) {
     for (let j = i - 1; j >= 0 && j >= i - 14; j--) {
       const l = lines[j];
       if (EN_DATE_RANGE_RE.test(l)) continue;
-      if (/^[•·*\-–—]/.test(l)) continue;
+      if (EN_BULLET_RE.test(l)) continue;
       if (/[.;!?]$/.test(l) && l.split(/\s+/).length > 5) continue;
       if (l.split(/\s+/).length > 8) continue;
       if (isEnLocationLine(l)) continue;
@@ -720,7 +767,7 @@ function parseEnglishWorkExperience(cleaned) {
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (/^[•·*\-–—]/.test(line)) continue;
+    if (EN_BULLET_RE.test(line)) continue;
     const m = line.match(EN_DATE_RANGE_RE);
     if (!m) continue;
     const time = `${normalizeEnDateToken(m[1])} - ${normalizeEnDateToken(m[2])}`;
@@ -741,28 +788,34 @@ function parseEnglishWorkExperience(cleaned) {
       position = r.position;
       company = r.company;
     } else if (!before || !sl.position) {
-      // 日期行只有地点或空：条目头在上一行（"Position | Company" 或职位行）
-      const hdrIdx = i - 1;
-      const hdr = hdrIdx >= 0 ? lines[hdrIdx] : '';
-      if (hdr) {
-        if (/[|｜]/.test(hdr)) {
-          const r = splitEnRoleCompany(hdr.split(/\s*[|｜]\s*/));
-          position = r.position;
-          company = r.company;
-        } else if (looksLikeEnPosition(hdr)) {
-          position = cleanEnPosition(hdr);
-          company = findCompanyBackward(hdrIdx) || lastCompany;
-        } else if (looksLikeEnCompany(hdr)) {
-          company = cleanEnCompany(hdr);
-          // 再往上一行可能是职位
-          const prevLine = hdrIdx > 0 ? lines[hdrIdx - 1] : '';
-          if (prevLine && looksLikeEnPosition(prevLine)) position = cleanEnPosition(prevLine);
+      const lead = !before && after ? splitEnLeadingDateAfter(after, lines[i + 1] || '') : null;
+      if (lead) {
+        company = lead.company;
+        position = lead.position;
+      } else {
+        // 日期行只有地点或空：条目头在上一行（"Position | Company" 或职位行）
+        const hdrIdx = i - 1;
+        const hdr = hdrIdx >= 0 ? lines[hdrIdx] : '';
+        if (hdr) {
+          if (/[|｜]/.test(hdr)) {
+            const r = splitEnRoleCompany(hdr.split(/\s*[|｜]\s*/));
+            position = r.position;
+            company = r.company;
+          } else if (looksLikeEnPosition(hdr)) {
+            position = cleanEnPosition(hdr);
+            company = findCompanyBackward(hdrIdx) || lastCompany;
+          } else if (looksLikeEnCompany(hdr)) {
+            company = cleanEnCompany(hdr);
+            // 再往上一行可能是职位
+            const prevLine = hdrIdx > 0 ? lines[hdrIdx - 1] : '';
+            if (prevLine && looksLikeEnPosition(prevLine)) position = cleanEnPosition(prevLine);
+          }
         }
-      }
-      // 日期行后面还跟着地点（"2026.01 – Present · Milan, IT"）不影响
-      if (!position && !company && after) {
-        const r = splitEnPositionLocation(after);
-        if (r.position) position = cleanEnPosition(r.position);
+        // 日期行后面还跟着地点（"2026.01 – Present · Milan, IT"）不影响
+        if (!position && !company && after) {
+          const r = splitEnPositionLocation(after);
+          if (r.position) position = cleanEnPosition(r.position);
+        }
       }
     } else {
       // 职位 + 地点 + 日期同行："Operations Lead Milan, IT | 2026.01 – Present"
